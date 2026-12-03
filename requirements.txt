@@ -1,0 +1,11 @@
+# 运行环境：Windows 10/11 x64，CPython 3.13、3.14 或 3.15（64 位）。
+# 推荐使用本项目已验证的 Python 3.15.2。同一个 Python 用于安装依赖和运行 main.pyw。
+# 在 C:\Apple 中执行：py -3.15 -m pip install -r requirements.txt
+# 若使用 Python 3.13 或 3.14，把命令中的 -3.15 换成对应版本。
+#
+# 直接安装的第三方库
+pywebview==6.2.1
+#
+# pip 会自动安装 pywebview 的依赖：pythonnet、bottle、proxy_tools、typing_extensions。
+# Python 安装时请保留 Tcl/Tk（tkinter），用于缺少 WebView2 时的安装提示。
+# Microsoft Edge WebView2 Runtime 是 Windows 组件，缺少时可从启动提示下载安装。

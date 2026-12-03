@@ -1,0 +1,38 @@
+Apple Cast（苹果投屏）版权与许可声明
+Copyright © 2026 粗糙的鹿包（Clumsy Fawn）
+项目原创部分保留所有权利。
+
+一、项目原创部分
+
+在权利归属已经确认的范围内，本声明适用于 Apple Cast 自行编写的
+Windows 控制端及其原创内容，包括：
+
+• 接收控制面板、界面主题、多语言文案与交互实现。
+• 接收器启动与停止管理、子进程清理、接收设置保存及日志展示。
+• Windows 显卡与声音设备枚举、设备选项展示和选择逻辑。
+• WebView2 启动检测与安装引导，以及项目自己的 Windows 打包逻辑。
+• 投喂鹿包界面的原创文案、交互和项目自有的资源检查与恢复逻辑。
+
+本声明保留上述原创部分依法享有的版权。超出法律或已有有效许可
+授权范围的使用，须取得相关权利人的许可。已有明确许可的原创文件，
+按其适用许可执行。第三方代码、素材和商标的权利归各自权利人所有。
+
+二、第三方组件
+
+Apple Cast 使用 UxPlay 接收 AirPlay，并通过 GStreamer 播放音视频。
+原版 UxPlay 和基于它修改的引擎版本（包括 uxplay-animated.exe）
+按其适用的 GNU GPL 第 3 版或后续版本条款提供，保留上游版权声明。
+随发行包分发引擎二进制时，按适用条款提供对应源码。对应源码须匹配
+实际分发版本，并包含项目对该版本的修改及所需构建脚本。
+
+GStreamer 及各插件、Python 及随附库、pywebview 及其依赖，以及打包
+分发中包含的其他第三方组件，各自适用其版权声明和许可条款。
+Microsoft Edge WebView2 Runtime 适用 Microsoft 的条款。
+
+本声明不限制接收者依据第三方许可证享有的权利。Apple、AirPlay、
+iPhone、iPad 和 Mac 等名称用于说明兼容性。Apple Cast 与 Apple Inc.
+无隶属、赞助或认可关系。第三方标识与图像适用各自权利人的条款。
+
+项目联系：svip1321@gmail.com
+UxPlay 上游：https://github.com/FDH2/UxPlay
+GNU GPL v3：https://www.gnu.org/licenses/gpl-3.0.html
