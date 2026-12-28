@@ -1,0 +1,28 @@
+<button type="button" id="feed-open" class="feed-secondary" aria-haspopup="dialog">投喂鹿包 ♥</button>
+<dialog class="themed-dialog" id="feed-dialog" aria-labelledby="feed-title" aria-describedby="feed-description">
+  <div class="feed-card">
+    <h2 id="feed-title">投喂鹿包</h2>
+    <div class="feed-heading">
+      <img src="assets/feed-avatar.webp" alt="" width="72" height="72">
+      <h3>谢谢你愿意投喂鹿包～</h3>
+      <p id="feed-description">扫一扫下面任意一个码就可以啦</p>
+    </div>
+    <div class="feed-codes">
+      <div class="feed-code">
+        <img id="feed-wx" alt="微信收款码" hidden>
+        <p id="feed-wx-note" role="status">正在读取收款码…</p>
+        <strong>微信</strong>
+      </div>
+      <div class="feed-code">
+        <img id="feed-zfb" alt="支付宝收款码" hidden>
+        <p id="feed-zfb-note" role="status">正在读取收款码…</p>
+        <strong>支付宝</strong>
+      </div>
+    </div>
+    <div class="feed-actions">
+      <button type="button" id="feed-decline" class="feed-secondary">残忍拒绝</button>
+      <button type="button" id="feed-confirm" autofocus>已投喂</button>
+    </div>
+  </div>
+</dialog>
+<div id="feed-toast" role="status" hidden></div>

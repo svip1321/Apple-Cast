@@ -1,0 +1,120 @@
+.connect { position: relative; padding-inline-end: 82px; }
+#air-open { position: absolute; top: 50%; right: 16px; translate: 0 -50%; width: 46px; height: 46px; }
+button.air-orbit, #air-avatar, #air-close {
+  position: relative; display: inline-grid; place-items: center; padding: 0;
+  border-radius: 50%; flex: none; aspect-ratio: 1;
+}
+.air-glyph { width: 64%; height: 64%; }
+.air-ring {
+  position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px);
+  rotate: -90deg; fill: none; pointer-events: none; stroke: var(--accent);
+  stroke-width: 2.5; stroke-dashoffset: 100;
+  transition: stroke-dashoffset 320ms ease-out;
+}
+.air-track { stroke-opacity: .38; }
+/* Fade only the moving arc as it retracts. A zero-length round cap leaves a dot. */
+.air-progress {
+  stroke-dasharray: 100 102; stroke-linecap: round; opacity: 0;
+  transition: opacity 100ms ease-out 220ms;
+}
+.air-orbit[data-progress] .air-progress { opacity: 1; transition-delay: 0s; }
+#air-panel { width: min(510px, calc(100vw - 32px)); overflow: clip; }
+#air-panel > .feed-card {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 34px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  grid-auto-rows: max-content;
+}
+#air-panel > .feed-card::-webkit-scrollbar { display: none; }
+#air-panel .feed-card { display: grid; gap: 15px; grid-template-columns: minmax(0,1fr); }
+#air-panel button:not(.air-orbit) { font-size: .9rem; }
+#air-panel h2 { margin-bottom: 3px; }
+#air-panel p, #air-trust-group p, #air-receive-path { font-size: .88rem; }
+#air-panel p:empty { display: none; }
+.air-head, .air-actions, #air-known { display: flex; align-items: center; gap: 9px; }
+.air-head { gap: 14px; }
+.air-head > div { min-width: 0; }
+.air-head .air-actions { gap: 6px 9px; }
+#air-avatar { width: 58px; height: 58px; overflow: hidden; }
+#air-avatar span { font-size: 28px; font-weight: 400; }
+#air-avatar img { width: 100%; height: 100%; object-fit: cover; }
+#air-close { margin-inline-start: auto; width: 32px; height: 32px; }
+#air-panel #air-close { display:grid; place-items:center; padding:0; flex:none; }
+#air-close svg { display:block; pointer-events:none; }
+.air-actions { flex-wrap: wrap; margin-top: 9px; }
+.air-directory { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 9px 14px; }
+.air-destination { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.air-directory .air-actions {
+  margin-top: 0; margin-inline-start: auto; max-width: 100%; justify-content: flex-end;
+}
+#air-path { max-height: 4.5em; overflow-y: auto; }
+.air-actions button,#air-change,#air-forget,#air-refresh,#air-cancel { padding: 5px 11px; }
+.air-devices-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.air-devices-heading h2 { margin: 0; }
+/* Reserve the same device row and two bottom lines throughout selection and sending. */
+.air-results {
+  display: grid; grid-template-rows: minmax(0, 1fr) 2lh; font-size: .88rem;
+  block-size: calc(80px + 4.15rem); overflow-anchor: none;
+}
+.air-messages {
+  display: flex; flex-direction: column; justify-content: safe flex-end;
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.air-messages p { flex: none; }
+#air-peers:empty + .air-messages { grid-row: 1 / -1; }
+#air-hint[data-warning] { color: var(--ink); font-weight: 600; }
+.air-section { border-top: 1px solid var(--line); padding-top: 12px; }
+#air-known { margin-top: 9px; flex-wrap: wrap; overflow-wrap: anywhere; }
+#air-files { position: relative; padding: 13px; border-radius: 16px; border: 1px dashed var(--input-line); }
+#air-open[data-hover], #air-panel[data-hover] #air-files { background: var(--soft-hover); outline: 2px solid var(--focus); }
+#air-drag, #air-batch { block-size: 2lh; overflow-y: auto; overscroll-behavior: contain; }
+#air-batch { white-space: pre-line; scrollbar-width: none; padding-right: 9px; overflow-wrap: anywhere; }
+#air-batch .log-line {
+  padding-block: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#air-batch::-webkit-scrollbar { display: none; }
+#air-files > .panel-scrollbar { right: 3px; }
+#air-files .air-actions { flex-wrap: nowrap; }
+#air-peers {
+  display: grid; grid-template-columns: repeat(auto-fill,minmax(90px,1fr));
+  align-content: start; gap: 10px; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+}
+#air-peers:empty { display: none; }
+.air-person { min-width: 0; text-align: center; padding: 10px 0 4px; }
+.air-person button { width: 58px; height: 58px; }
+.air-person button:disabled[data-progress] { opacity: 1; }
+.air-device { width: 53%; height: 53%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.air-person bdi { display: block; margin-top: 6px; font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#air-task { color: var(--accent); font-weight: 600; }
+#air-error { color: #ff3838; }
+#air-trust-group { margin-bottom: 14px; }
+#drop-dialog { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .air-person { animation: air-arrive 280ms cubic-bezier(.22, 1, .36, 1); }
+  /* Bottom-aligned text must never extend the scroll range during entry. */
+  #air-hint:not(:empty) { animation: air-hint-in 200ms ease-out; }
+  @keyframes air-hint-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes air-arrive {
+    from { opacity: 0; translate: 0 6px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  details[name="receiver-settings"]:has(.drop-settings)::details-content {
+    transition: block-size 300ms cubic-bezier(.35, .04, .22, 1),
+                opacity 210ms ease, content-visibility 300ms allow-discrete;
+  }
+}
+.control-settings { overflow-anchor: none; }
+.drop-settings { display: flow-root; margin-inline-end: var(--settings-indent); }
+.drop-settings p { margin-top: 5px; font-size: .89rem; }
+@media (prefers-reduced-motion: reduce) { .air-ring, .air-progress { transition: none; } }
+
+#air-batch .air-file-index { color: var(--ink); font-variant-numeric: tabular-nums; }
+#air-panel:is([data-entering], [data-closing]) .panel-scrollbar { visibility: hidden; }

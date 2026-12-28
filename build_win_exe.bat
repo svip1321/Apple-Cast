@@ -1,10 +1,13 @@
 @echo off
-setlocal
+setlocal DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
-py -3.15 "%~dp0build_win_exe.py"
+echo Building and verifying the current Apple Cast source and AirDrop package...
+py -3.15 -B "%~dp0build_win_exe.py"
 set "BUILD_RESULT=%ERRORLEVEL%"
 if not "%BUILD_RESULT%"=="0" echo Build failed. See the error above.
-if "%BUILD_RESULT%"=="0" echo Open win_exe\AppleCast.exe. Keep its folders with it.
+if "%BUILD_RESULT%"=="0" echo Folder version: win_exe\AppleCast.exe ^(keep its folders^)
+if "%BUILD_RESULT%"=="0" echo Single file for another PC: win_exe\portable\AppleCast.exe
+if "%BUILD_RESULT%"=="0" echo AirDrop: use option 3 to check compatibility, option 4 to update the installed service.
 pause
 popd
 exit /b %BUILD_RESULT%

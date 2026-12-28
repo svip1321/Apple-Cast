@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self' 'unsafe-eval'">
+<title>苹果投屏</title>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/style.css">
+<script defer src="js/language.js"></script>
+<script defer src="js/theme.js"></script>
+<script defer src="js/app.js"></script>
+<script defer src="js/ios-spring.js"></script>
+<script defer src="js/edge-pop.js"></script>
+<script defer src="js/panel-scrollbars.js"></script>
+<script defer src="js/ios-page.js"></script>
+<script defer src="js/notices.js"></script>
+<link rel="stylesheet" href="css/airdrop.css">
+<script defer src="js/airdrop.js"></script>
+</head>
+<body>
+<main>
+  <header><div><h1>苹果投屏</h1><p>在 Windows 上接收 iPhone、iPad 和 Mac 的屏幕镜像。</p></div><span id="status" role="status">正在加载</span></header>
+  <form id="controls">
+    <div class="control-heading">
+      <label for="name">接收设备名称</label>
+      <input id="name" value="Apple Cast" required autocomplete="off">
+      <fieldset class="mode">
+        <legend id="mode-title">接收模式</legend>
+        <div class="mode-options">
+        <input id="mirror" name="mode" type="radio" aria-describedby="mirror-tip"><label for="mirror">屏幕镜像</label>
+        <span class="mode-tip" id="mirror-tip" role="tooltip">将 iPhone、iPad 或 Mac 的画面和声音投到电脑。</span>
+        <input id="lossless" name="mode" type="radio" aria-describedby="lossless-tip"><label for="lossless">无损音频 · ALAC</label>
+        <span class="mode-tip" id="lossless-tip" role="tooltip">从 AirPlay 音频菜单连接，接收 ALAC 无损音频，仅播放声音。</span>
+        <input id="adaptive" name="mode" type="radio" aria-describedby="adaptive-tip" checked><label for="adaptive">自适应</label>
+        <span class="mode-tip" id="adaptive-tip" role="tooltip">自动适应您Apple设备的屏幕镜像或者无损音频模式</span>
+        </div>
+      </fieldset>
+    </div>
+    <div class="control-settings">
+      <details name="receiver-settings"><summary id="quality-heading"><span class="settings-summary-label">投屏画质</span></summary>
+        <div class="playback">
+          <select id="quality" aria-labelledby="quality-heading">
+            <button type="button"><selectedcontent></selectedcontent></button>
+            <option value="1440p">1440p · 60 fps</option>
+            <option value="1080p">1080p · 60 fps · 兼容</option>
+            <option value="2160p">2160p · 60 fps</option>
+
+
+          </select>
+        </div>
+        <p>1440p 和 2160p 需要发送端支持 HEVC。实际分辨率和帧率由苹果设备协商。</p>
+      </details>
+      <details name="receiver-settings">
+        <summary><span class="settings-summary-label">硬件加速</span></summary>
+        <div class="playback">
+          <label for="decoder">视频解码设备
+            <select id="decoder">
+              <button type="button"><selectedcontent></selectedcontent></button>
+              <option value="gpu">自动 · GPU 优先</option>
+              <option value="cpu">CPU 多线程</option>
+            </select>
+          </label>
+        </div>
+        <button type="button" class="device-refresh" data-scan>刷新设备</button>
+      </details>
+      <details name="receiver-settings">
+        <summary><span class="settings-summary-label">隔空投送</span></summary>
+        <div class="drop-settings">
+          <label class="check"><input id="drop-link" type="checkbox" disabled>启用隔空投送</label>
+          <p>点击右侧隔空投送图标设置接收目录，或将文件拖到图标上发送。</p>
+          <p id="drop-status" role="status" hidden></p>
+          <button id="drop-setup" type="button" class="device-refresh" disabled>检查与配置</button>
+          <p id="drop-recent" hidden><span>最近收到</span> · <bdi id="drop-saved-name" translate="no"></bdi></p>
+        </div>
+      </details>
+      <details name="receiver-settings">
+        <summary><span class="settings-summary-label">声音输出</span></summary>
+        <div class="playback">
+          <label for="audio">播放设备
+            <select id="audio">
+              <button type="button"><selectedcontent></selectedcontent></button>
+              <option value="wasapi2">WASAPI · 系统默认设备</option>
+              <option value="directsound">DirectSound · 兼容</option>
+              <option value="auto">自动选择</option>
+            </select>
+          </label>
+        </div>
+        <button type="button" class="device-refresh" data-scan>刷新设备</button>
+        <label class="check"><input id="audio-compat" type="checkbox">声音兼容模式</label>
+        <p>无声时可启用兼容模式，音画同步可能受影响。</p>
+      </details>
+      <details name="receiver-settings"><summary id="interface-language-heading"><span class="settings-summary-label">界面语言</span></summary>
+        <div class="playback">
+          <select id="interface-language" aria-labelledby="interface-language-heading">
+            <button type="button"><selectedcontent></selectedcontent></button>
+            <option value="zh-CN">简体中文</option>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+            <option value="ja">日本語</option>
+            <option value="ko">한국어</option>
+            <option value="de">Deutsch</option>
+          </select>
+        </div>
+      </details>
+      <details name="receiver-settings"><summary id="theme-heading"><span class="settings-summary-label">主题颜色</span></summary>
+        <div class="playback">
+          <select id="interface-theme" aria-labelledby="theme-heading">
+            <button type="button"><selectedcontent></selectedcontent></button>
+            <option value="auto">自适应</option>
+            <option value="dark">深色</option>
+            <option value="light">浅色</option>
+          </select>
+        </div>
+      </details>
+      <details name="receiver-settings">
+        <summary><span class="settings-summary-label">附加选项</span></summary>
+        <div class="playback">
+          <span id="window-corners-label" hidden>投屏画面窗口圆角</span>
+          <select id="window-corners" aria-labelledby="window-corners-label" disabled>
+            <button type="button"><selectedcontent></selectedcontent></button>
+            <option value="default">投屏画面使用默认圆角</option>
+            <option value="iphone">投屏画面使用 iPhone 圆角</option>
+            <option value="auto">自适应圆角</option>
+          </select>
+        </div>
+      </details>
+      <p id="error" role="alert" hidden></p>
+    </div>
+    <div class="actions"><button id="start" class="feed-secondary" disabled>开始接收</button><button type="button" id="stop" disabled>停止接收</button></div>
+  </form>
+  <div class="receiver-details">
+    <section class="connect">
+      <button id="air-open" type="button" class="feed-secondary air-orbit" aria-haspopup="dialog" aria-label="AirDrop" title="AirDrop">
+        <svg class="air-glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+          <path d="M8.1 25.8a12.6 12.6 0 1 1 15.8 0M10.8 22.6a8.5 8.5 0 1 1 10.4 0M13.6 19a4.5 4.5 0 1 1 4.8 0"/>
+          <path fill="currentColor" stroke="none" d="M15 20q1-1.7 2 0l4.5 7q.6 1.4-1.3 1.4h-8.4q-1.9 0-1.3-1.4Z"/>
+        </svg>
+        <svg class="air-ring" viewBox="0 0 44 44" aria-hidden="true">
+          <circle class="air-track" cx="22" cy="22" r="20"/>
+          <circle class="air-progress" cx="22" cy="22" r="20" pathLength="100"/>
+        </svg>
+      </button>
+      <h2>连接设备<span class="network-note">（让电脑和苹果设备连到同一局域网）</span></h2>
+      <p id="adaptive-help" class="network-note">自动适应您Apple设备的屏幕镜像或者无损音频模式</p>
+      <p id="mirror-help" hidden>屏幕镜像模式。在您的 Apple 设备控制中心打开「屏幕镜像」，选择「<strong id="device">Apple Cast</strong>」。</p>
+      <p id="lossless-help" hidden>无损音频模式。在您设备的 Apple Music 播放卡片最底部中央打开 AirPlay 菜单，选择「<strong id="audio-device">Apple Cast</strong>」。</p>
+      <p id="video-format" class="audio-format" role="status"></p>
+      <p id="audio-format" class="audio-format" role="status"></p>
+    </section>
+    <section class="log">
+      <div class="log-header"><h2>接收日志</h2><button id="copy-logs" type="button" disabled>复制日志</button></div>
+      <div class="log-panel">
+        <span id="hardware-log" class="log-line hardware-log">GPU 加速：等待实际画面确认</span>
+        <pre id="logs" tabindex="0"><strong id="device-scan" role="status" hidden></strong><span id="log-lines"></span></pre>
+      </div>
+      <span id="copy-result" role="status"></span>
+    </section>
+  </div>
+  <footer class="app-credit">
+    <span>Copyright © 2026 粗糙的鹿包 · All Rights Reserved</span>
+    <button type="button" class="credit-mail" id="credit-mail" aria-label="复制鹿包邮箱" title="复制鹿包邮箱">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
+    </button>
+    <a href="https://x.com/svip1321" target="_blank" rel="noopener noreferrer">X @svip1321</a>
+  </footer>
+</main>
+<div id="credit-mail-toast" role="status" aria-live="polite"></div>
+<dialog class="themed-dialog notice-dialog" id="notice-dialog" aria-labelledby="notice-title" aria-describedby="notice-text">
+  <div class="feed-card">
+    <h2 id="notice-title">苹果投屏</h2>
+    <p id="notice-text"></p>
+    <p id="notice-detail" role="status" hidden></p>
+    <div class="feed-actions">
+      <button type="button" class="feed-secondary" id="notice-cancel">取消</button>
+      <button type="button" id="notice-confirm">确定</button>
+    </div>
+  </div>
+</dialog>
+<dialog class="themed-dialog" id="air-panel" aria-labelledby="air-title">
+  <div class="feed-card">
+    <div class="air-head">
+      <button type="button" class="feed-secondary" id="air-avatar"><img hidden alt=""><span aria-hidden="true">＋</span></button>
+      <div>
+        <h2 id="air-title">隔空投送</h2>
+        <div class="air-actions"><button id="air-change" type="button" class="feed-secondary">更换本机头像</button>
+          <p>头像仅在本机显示</p>
+        </div>
+      </div>
+      <input hidden id="air-image" type="file" accept="image/jpeg,image/png,image/webp">
+      <button type="button" class="feed-secondary" id="air-close" aria-label="Close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="air-section" id="air-options">
+      <div class="air-directory">
+        <div class="air-destination">
+          <h2>接收目录</h2>
+          <p id="air-path" translate="no" dir="auto"></p>
+        </div>
+        <div class="air-actions">
+          <button type="button" class="feed-secondary" id="air-browse">设定文件夹</button>
+          <button type="button" class="feed-secondary" id="air-folder">打开接收文件夹</button>
+        </div>
+      </div>
+      <div id="air-known" hidden><bdi translate="no"></bdi> <button type="button" class="feed-secondary" id="air-forget">取消免确认</button></div>
+    </div>
+    <div class="air-section">
+      <div class="air-devices-heading">
+        <h2>附近的设备</h2>
+        <button type="button" class="feed-secondary" id="air-refresh" hidden>刷新设备</button>
+        <button type="button" class="feed-secondary" id="air-cancel" hidden>取消发送</button>
+      </div>
+      <div class="air-results">
+        <div id="air-peers"></div>
+        <div class="air-messages">
+          <p id="air-task" role="status"></p>
+          <p id="air-hint" role="status"></p>
+        </div>
+      </div>
+    </div>
+    <div id="air-files">
+      <p id="air-drag">将文件拖到这里，或点击选择文件</p>
+      <p id="air-batch" translate="no" hidden></p>
+      <div class="air-actions">
+        <button id="air-select" type="button" class="feed-secondary">选择文件</button>
+        <button id="air-clear" type="button" class="feed-secondary" hidden>取消选择</button>
+      </div>
+    </div>
+    <p id="air-error" role="alert" hidden></p>
+  </div>
+</dialog>
+<dialog class="themed-dialog notice-dialog" id="drop-dialog" aria-labelledby="drop-title">
+  <div class="feed-card"><h2 id="drop-title">隔空投送</h2>
+    <p><bdi id="drop-sender" translate="no"></bdi> · <span id="drop-count"></span></p>
+    <p id="drop-filename" dir="auto" translate="no" hidden></p>
+    <p id="air-receive-path" dir="auto" translate="no"></p>
+    <div id="air-trust-group" hidden>
+      <label class="check"><input type="checkbox" id="air-trust">本次接收期间记住此设备</label>
+      <p>按地址、名称和型号匹配，无法验证身份。仅在可信环境中免确认收件。</p>
+    </div>
+    <div class="feed-actions"><button type="button" class="feed-secondary" id="drop-no">拒绝</button>
+    <button type="button" id="drop-yes">接受</button></div>
+  </div>
+</dialog>
+</body>
+</html>

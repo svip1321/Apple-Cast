@@ -1,0 +1,17 @@
+/data/
+/cache/
+/Releases/
+/runtime/msys64/
+/runtime/airdrop/**/*.exe
+/runtime/airdrop/**/*.dll
+/runtime/airdrop/**/*.bin
+/runtime/airdrop/**/*.cat
+__pycache__/
+*.py[cod]
+*.log
+*.msi
+*.pfx
+*.pem
+*.key
+.venv/
+venv/

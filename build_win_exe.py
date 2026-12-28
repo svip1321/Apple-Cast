@@ -1,3 +1,5 @@
+import hashlib
+import re
 import ctypes
 from ctypes import wintypes
 import os
@@ -8,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+import zipfile
 
 ROOT = Path(__file__).resolve().parent
 RUNTIME = Path("runtime/msys64/ucrt64")
@@ -22,8 +25,9 @@ def run(args, **kwargs):
 
 
 def verify_source(root):
+    verify_airdrop(root)
     required = (
-        "main.pyw", "requirements.txt", "apple_cast_logo_n.png", "uxplay-animated.png",
+        "tools/PortableLauncher.cs", "main.pyw", "requirements.txt", "apple_cast_logo_n.png", "uxplay-animated.png",
         "apple_cast/web/index.html", RUNTIME / "bin" / ENGINE,
         *(RUNTIME / "bin" / tool for tool in TOOLS),
         RUNTIME / "libexec/gstreamer-1.0/gst-plugin-scanner.exe",
@@ -84,8 +88,12 @@ def copy_runtime(root, result):
         shutil.copy2(dll, dst / "bin")
     for name in (ENGINE, "uxplay.exe", "uxplay-frameless.exe", *TOOLS):
         path = src / "bin" / name
-        if path.is_file():
-            shutil.copy2(path, dst / "bin")
+        if name == ENGINE and path.with_suffix(".next").is_file():
+            # Package the staged build without replacing a running engine.
+            path = path.with_suffix(".next")
+            print(f"Packaging staged engine: {path}")
+        if path.is_file() or name == ENGINE:
+            shutil.copy2(path, dst / "bin" / name)
     for folder in (
         "lib/gstreamer-1.0", "libexec/gstreamer-1.0", "share/gstreamer-1.0",
         "share/gst-plugins-base", "share/glib-2.0/schemas", "share/licenses",
@@ -94,7 +102,7 @@ def copy_runtime(root, result):
             shutil.copytree(src / folder, dst / folder)
     notices = result / "licenses"
     notices.mkdir(exist_ok=True)
-    upstream = root / "runtime/source/FDH2-UxPlay-fbd040e"
+    upstream = root / "runtime/source/uxplay-candidate"
     for source, name in (
         (root / "AppleCast-LICENSE.txt", "AppleCast-LICENSE.txt"),
         (upstream / "LICENSE", "UxPlay-LICENSE.txt"),
@@ -102,13 +110,48 @@ def copy_runtime(root, result):
         (upstream / "lib/llhttp/LICENSE-MIT", "llhttp-LICENSE-MIT.txt"),
     ):
         shutil.copy2(source, notices / name)
+    copy_airdrop(root, result)
     (result / "data").mkdir()
-    window_size = root / "data/video-window.json"
-    if window_size.is_file():
-        shutil.copy2(window_size, result / "data")
+
+
+def verify_airdrop(root):
+    installer = root / "tools/setup-airdrop.ps1"
+    for tool in ("AirDrop.cmd", "check-airdrop.ps1", "cards-airdrop.ps1"):
+        if not (root / "tools" / tool).is_file():
+            raise FileNotFoundError(root / "tools" / tool)
+    menu = (root / "tools/AirDrop.cmd").read_text("ascii")
+    check = (root / "tools/check-airdrop.ps1").read_bytes()
+    if "Set-ManualReceiver" not in installer.read_text("ascii") or "-StartupType Automatic" in installer.read_text("ascii"):
+        raise ValueError("Expected on-demand AirDrop service")
+    if "/C 12340 " not in menu or "-View Check" not in menu or not check.startswith(b"\xef\xbb\xbf"):
+        raise ValueError("Missing or outdated AirDrop configuration menu")
+    files = re.findall(r"^    '([^']+)' = '([A-F0-9]{64})'", installer.read_text("ascii"), re.M)
+    if len(files) != 19 or len(dict(files)) != len(files):
+        raise ValueError("Unexpected AirDrop manifest")
+    drop = root / "runtime/airdrop"
+    for rel, sha in files:
+        path = (drop / rel).resolve()
+        if not path.is_relative_to(drop.resolve()) or hashlib.sha256(path.read_bytes()).hexdigest().upper() != sha:
+            raise ValueError(f"AirDrop component mismatch: {rel}")
+    return [name for name, _ in files]
+
+
+def copy_airdrop(root, result):
+    # Never ship local machine credentials, state, logs or driver signatures.
+    files = verify_airdrop(root)
+    for name in ("setup-airdrop.ps1", "AirDrop.cmd", "check-airdrop.ps1", "cards-airdrop.ps1"):
+        (result / "tools").mkdir(exist_ok=True)
+        shutil.copy2(root / "tools" / name, result / "tools" / name)
+    drop = root / "runtime/airdrop"
+    for name in [*files, "README.md", *(p.relative_to(drop) for p in (drop/"licenses").glob("*.txt")),
+                 "licenses/GPUI.md", "licenses/GPUI-dependencies.csv"]:
+        dest = result / "runtime/airdrop" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(drop / name, dest)
 
 
 def verify_layout(result):
+    verify_airdrop(result)
     components = result / COMPONENTS
     required = (
         components / "base_library.zip",
@@ -125,7 +168,7 @@ def verify_layout(result):
     from apple_cast.feed_guard import FeedGuard
     if not FeedGuard(components / "apple_cast").intact():
         raise ValueError("Packaged feed assets are incomplete or damaged.")
-    for name in ("python315.dll", "_tkinter.pyd"):
+    for name in ("python315.dll",):
         if not (components / name).is_file():
             raise FileNotFoundError(components / name)
     for name in ("Python.Runtime.dll", "Microsoft.Web.WebView2.Core.dll",
@@ -158,6 +201,37 @@ def smoke_runtime(result, scratch):
     run([bin_dir / TOOLS[1], "--version"], env=env, cwd=result, timeout=45)
 
 
+def build_portable(result, scratch, icon):
+    """Embed the verified folder build, never the developer's settings or credentials."""
+    compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    if not compiler.is_file():
+        raise FileNotFoundError(f"Install .NET Framework 4.8 on the build PC: {compiler}")
+    payload = scratch / "portable.zip"
+    manifest = scratch / "portable.sha256"
+    entries = []
+    with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as package:
+        for source in sorted(result.rglob("*")):
+            path = source.relative_to(result)
+            if path.parts[0] not in (COMPONENTS, "runtime", "tools", "licenses") and path != Path("AppleCast.exe"):
+                continue
+            if source.is_symlink() or source.is_junction():
+                raise ValueError(f"Unexpected link in package: {path}")
+            if source.is_file():
+                name = path.as_posix()
+                with source.open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                entries.append(f"{digest}  {name}\n")
+                package.write(source, name)
+    manifest.write_text("".join(entries), encoding="utf-8", newline="\n")
+    target = result / "portable" / "AppleCast.exe"
+    target.parent.mkdir()
+    run([compiler, "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001",
+         "/reference:System.IO.Compression.dll", "/reference:System.Windows.Forms.dll",
+         f"/win32icon:{icon}", f"/out:{target}", "/resource:portable.zip,Files",
+         "/resource:portable.sha256,Manifest", ROOT / "tools/PortableLauncher.cs"], cwd=scratch)
+    run([target, "--verify-package"], timeout=240, cwd=scratch)
+
+
 def publish(result, destination):
     previous = None
     if destination.exists():
@@ -173,6 +247,20 @@ def publish(result, destination):
         print(f"Previous build saved at: {previous}")
 
 
+def verify_current_assets(result):
+    # Check the actual bytes before publishing either distribution.
+    pairs = [(ROOT / "apple_cast/web", result / COMPONENTS / "apple_cast/web"),
+             (ROOT / "tools", result / "tools")]
+    for src, dest in pairs:
+        items = src.rglob("*") if src.name == "web" else [src / "AirDrop.cmd", *src.glob("*-airdrop.ps1")]
+        for item in items:
+            if item.is_file() and item.read_bytes() != (dest / item.relative_to(src)).read_bytes():
+                raise ValueError(f"Stale build asset: {item}")
+    if (result / "runtime/airdrop/appleid").exists():
+        raise ValueError("Obsolete account components in build")
+    verify_airdrop(result)
+
+
 def main():
     if os.name != "nt" or sys.version_info[:2] != (3, 15) or struct.calcsize("P") != 8:
         raise RuntimeError("Use 64-bit CPython 3.15 on Windows.")
@@ -185,14 +273,14 @@ def main():
         run([python, "-m", "pip", "install", "--disable-pip-version-check", "-r",
              ROOT / "requirements.txt", "pyinstaller>=6.22.2,<7"])
         run([python, "-m", "pip", "check"])
-        run([python, "-c", "import tkinter, webview, clr; from webview.platforms import edgechromium"])
+        run([python, "-c", "import webview, clr; from webview.platforms import edgechromium"])
         icon = work / "apple_cast.ico"
         build_icon(ROOT / "apple_cast_logo_n.png", icon)
         dist = work / "dist"
         source = ROOT
         run([
             python, "-m", "PyInstaller",
-            "--onedir", "--contents-directory", COMPONENTS, "--windowed", "--noupx",
+            "--clean", "--onedir", "--contents-directory", COMPONENTS, "--windowed", "--noupx",
             "--name", APP_NAME, "--icon", icon,
             "--distpath", dist, "--workpath", work / "build", "--specpath", work,
             "--paths", source, "--add-data", f"{source / 'apple_cast/web'}:apple_cast/web",
@@ -200,7 +288,7 @@ def main():
             "--add-data", f"{source / 'apple_cast/feed/qr_data.py'}:apple_cast/feed",
             "--collect-all", "webview", "--collect-all", "pythonnet",
             "--collect-all", "clr_loader", "--hidden-import", "clr",
-            "--hidden-import", "tkinter", source / "main.pyw",
+            source / "main.pyw",
         ], cwd=source)
         result = dist / APP_NAME
         if not (result / f"{APP_NAME}.exe").is_file():
@@ -208,9 +296,12 @@ def main():
         copy_runtime(ROOT, result)
         embed_engine_icon(result / RUNTIME / "bin" / ENGINE, ROOT / "uxplay-animated.png", work)
         verify_layout(result)
+        verify_current_assets(result)
         smoke_runtime(result, work)
+        build_portable(result, work, icon)
         publish(result, ROOT / "win_exe")
     print(f"Build complete: {ROOT / 'win_exe' / (APP_NAME + '.exe')}")
+    print(f"Single file: {ROOT / 'win_exe/portable/AppleCast.exe'}")
 
 
 if __name__ == "__main__":

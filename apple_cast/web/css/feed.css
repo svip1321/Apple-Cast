@@ -1,0 +1,46 @@
+#feed-open { justify-self: start; }
+.feed-heading { text-align: center; }
+.feed-heading img { border-radius: 50%; }
+.feed-heading h3 { margin: 6px 0 2px; font-size: 17px; }
+.feed-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 14px;
+}
+.feed-code {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--log-surface);
+  color: var(--accent);
+  text-align: center;
+}
+.feed-code img, .feed-code p {
+  width: 100%;
+  max-width: 160px;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.feed-code p { display: grid; place-items: center; font-size: 13px; }
+#feed-toast {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 22px;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin-inline: auto;
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: 0 6px 18px var(--shadow);
+  pointer-events: none;
+}
+#feed-toast[data-confirmed] { background: var(--accent); color: #fff; }

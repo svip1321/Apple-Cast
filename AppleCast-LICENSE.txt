@@ -11,6 +11,9 @@ Windows 控制端及其原创内容，包括：
 • 接收器启动与停止管理、子进程清理、接收设置保存及日志展示。
 • Windows 显卡与声音设备枚举、设备选项展示和选择逻辑。
 • WebView2 启动检测与安装引导，以及项目自己的 Windows 打包逻辑。
+• 自 2.0.2 起的 C# WinForms 原生 WebView2 宿主、异步消息桥接、Python 后台接收器、原版界面与动效的衔接、DPI 自适应窗口布局。
+• 原创 MSI 安装流程编排、七语言选择与英文回退、目录规范化、快捷方式、卸载入口、构建及校验工具。
+• 原创隔空投送控制面板、传输管理和与上游接收组件的独立集成；不主张上游协议、驱动或第三方实现的权利。
 • 投喂鹿包界面的原创文案、交互和项目自有的资源检查与恢复逻辑。
 
 本声明保留上述原创部分依法享有的版权。超出法律或已有有效许可
@@ -27,7 +30,9 @@ Apple Cast 使用 UxPlay 接收 AirPlay，并通过 GStreamer 播放音视频。
 
 GStreamer 及各插件、Python 及随附库、pywebview 及其依赖，以及打包
 分发中包含的其他第三方组件，各自适用其版权声明和许可条款。
-Microsoft Edge WebView2 Runtime 适用 Microsoft 的条款。
+Microsoft Edge WebView2 Runtime 和 SDK 适用 Microsoft 的条款。WiX Toolset 3.14.1 的标准安装向导、官方本地化资源适用其上游许可（https://github.com/wixtoolset/wix3）。NekoDrop、AWDL 及相关驱动、固件保留各自适用许可，见 runtime/airdrop/licenses/。
+
+本声明随 Apple Cast 2.0.2 源码更新，仅说明已确认的原创实现范围，不变更原有授权条件，不宣称已获未核实的专利。公开源代码不表示放弃原创版权或将所有组件统一授予第三方许可。
 
 本声明不限制接收者依据第三方许可证享有的权利。Apple、AirPlay、
 iPhone、iPad 和 Mac 等名称用于说明兼容性。Apple Cast 与 Apple Inc.

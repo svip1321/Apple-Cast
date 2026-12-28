@@ -155,8 +155,11 @@ msiexec /i "AppleCast-2.0.2-x64.msi" /qn /norestart INSTALLFOLDER="D:\Apps\Apple
 **先生成并验证干净的正式新版程序文件夹**，应用应使用独立的 LocalAppData 数据目录，实际程序入口为 AppleCast.exe。最终构建目录按项目的新宿主输出，可使用 `C:/Apple/cache/native_work/v2.0.2-rc1/dist/AppleCastBackend`。根仅允许 AppleCast.exe（C# x64 主窗口）、AppleCastBackend.exe（PyInstaller x64 本地后台）以及 Microsoft.Web.WebView2.Core.dll、Microsoft.Web.WebView2.WinForms.dll、WebView2Loader.dll 三个官方 SDK 组件；native_bridge.js 与 Web UI 保存在 components/apple_cast/ 下，不在根目录散落额外文件。构建检查完整的宿主和桥接文件、PE 架构及 Python 运行时，不允许旧 pywebview 前端进入正式包。直接将该文件夹交给 MSI 构建脚本，不可把旧单文件自解包 EXE 二次装入 MSI。不得把开发者源码目录、运行中的旧程序目录、用户数据目录作为载荷。
 
 ```bat
-py -3.15 -B tools\build_msi.py --payload "C:\Apple\cache\native_work\v2.0.2-rc1\dist\AppleCastBackend" --wix-bin "C:\path\to\wix\tools" --version 2.0.2 --data-contract localappdata-v1
+py -3.15 -B native_host\build_native.py --work cache\native_work\v2.0.2
+py -3.15 -B tools\build_msi.py --payload "cache\native_work\v2.0.2\dist\AppleCastBackend" --wix-bin "C:\path\to\wix\tools" --version 2.0.2 --data-contract localappdata-v1 --output cache\msi_work\english-base
+py -3.15 -B tools\localize_msi.py cache\msi_work\english-base\AppleCast-2.0.2-x64.msi cache\msi_work\english-base\AppleCast-2.0.2-x64.manifest.json Releases\2.0.2 --translations tools\wix-ui-translations.json
 py -3.15 -B tools\verify_msi.py Releases\2.0.2\AppleCast-2.0.2-x64.msi Releases\2.0.2\AppleCast-2.0.2-x64.manifest.json --extract
+py -3.15 -B tools\verify_msi_ui.py Releases\2.0.2\AppleCast-2.0.2-x64.msi
 ```
 
 构建时逐个文件审查路径、大小、SHA-256，并明确排除 data、WebView2 用户档案、身份、凭据、签名私钥、日志、缓存和旧便携自解包内容；对程序载荷白名单外的文件报错，而非随意拷贝整个项目。输出的 `.manifest.json` 包含 MSI 自身的大小、SHA-256 及程序文件清单，构建前后还会核对实际字节有没有变化。发布前需要额外确认程序内嵌资源与依赖授权及无私人信息。
