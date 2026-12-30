@@ -45,6 +45,7 @@ static HWND controls[CONTROL_COUNT];
 BOOL apple_capsule_create(HWND hwnd, UINT fullscreen_message, UINT pin_message);
 void apple_capsule_layout(HWND hwnd, BOOL fullscreen, BOOL pinned, BOOL iphone);
 void apple_capsule_pointer(HWND source, BOOL leaving);
+BOOL apple_capsule_hit(LPARAM screen_point);
 void apple_capsule_tap(void);
 void apple_capsule_hide(void);
 void apple_capsule_destroy(void);
@@ -290,11 +291,21 @@ static LRESULT CALLBACK drag_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM
     POINT cursor;
     RECT bounds;
     switch (message) {
+    case WM_MOUSEACTIVATE:
+        // Activating this full-size popup raises it above the controls.
+        // Activate the picture instead, and still deliver the original press.
+        if (capsule) {
+            if (GetForegroundWindow() != host) SetForegroundWindow(host);
+            return MA_NOACTIVATE;
+        }
+        break;
+    case WM_NCHITTEST:
+        if (capsule && !drag_action && apple_capsule_hit(lparam)) return HTTRANSPARENT;
+        break;
     case WM_SETCURSOR: {
         if (!GetCursorPos(&cursor) || !GetWindowRect(host, &bounds)) break;
         int action = drag_action ? drag_action : video_hit(bounds, cursor);
         UINT shape = 32512;
-        if (action == DRAG_MOVE) shape = 32646;
         if (action == DRAG_NW || action == DRAG_SE) shape = 32642;
         if (action == DRAG_NE || action == DRAG_SW) shape = 32643;
         SetCursor(LoadCursorW(NULL, MAKEINTRESOURCEW(shape)));

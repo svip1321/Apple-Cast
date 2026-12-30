@@ -57,6 +57,22 @@ static GstPadProbeReturn apple_cast_decoder_caps(GstPad *pad, GstPadProbeInfo *p
     return GST_PAD_PROBE_OK;
 }
 
+/* gst_parse_launch links decodebin's first raw pad. Stopping a mirror
+ * removes that pad, but the Windows receiver reuses the pipeline. Connect
+ * replacement pads after the parser's own handler, never per frame. */
+static void apple_cast_relink_video(GstElement *decoder, GstPad *pad, GstPad *sink) {
+    if (gst_pad_is_linked(pad) || gst_pad_is_linked(sink)) return;
+    GstCaps *caps = gst_pad_get_current_caps(pad);
+    if (!caps) return;
+    gboolean raw = gst_caps_is_fixed(caps) &&
+        gst_structure_has_name(gst_caps_get_structure(caps, 0), "video/x-raw");
+    gst_caps_unref(caps);
+    if (!raw) return;
+    GstPadLinkReturn result = gst_pad_link(pad, sink);
+    if (result != GST_PAD_LINK_OK && result != GST_PAD_LINK_WAS_LINKED)
+        GST_WARNING_OBJECT(decoder, "Could not reconnect mirror video: %s", gst_pad_link_get_name(result));
+}
+
 static void apple_cast_watch_decoder(GstBin *pipeline, GstBin *sub_bin, GstElement *element, gpointer unused) {
     GstElementFactory *factory = gst_element_get_factory(element);
     if (!factory) return;
@@ -438,6 +454,12 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
             } else {
                 g_assert(0);
             }
+            bool reuse_decodebin = false;
+#ifdef _WIN32
+            reuse_decodebin = !jpeg_pipeline && !rtp && g_getenv("APPLE_CAST_FRAMELESS") &&
+                !strcmp(decoder, "decodebin") && !strcmp(converter, "videoconvert") &&
+                videoflip[0] == NONE && videoflip[1] == NONE;
+#endif
             GString *launch = g_string_new("appsrc name=video_source ! ");
             if (jpeg_pipeline) {
                 g_string_append(launch, "jpegdec ");
@@ -447,6 +469,7 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
                 g_string_append(launch, " ! ");
                 if (!rtp) {
                     g_string_append(launch, decoder);
+                    if (reuse_decodebin) g_string_append(launch, " name=mirror_decode");
                 } else {
                     g_string_append(launch, "rtph264pay ");
                     g_string_append(launch, rtp_pipeline);
@@ -456,6 +479,7 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
                 g_string_append(launch, " ! ");
                 append_videoflip(launch, &videoflip[0], &videoflip[1]);
                 g_string_append(launch, converter);
+                if (reuse_decodebin) g_string_append(launch, " name=mirror_convert");
                 g_string_append(launch, " ! ");
                 g_string_append(launch, "videoscale ! ");
                 if (jpeg_pipeline) {
@@ -504,6 +528,20 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
                 g_clear_error (&error);
             }
             g_assert (renderer_type[i]->pipeline);
+#ifdef _WIN32
+            if (reuse_decodebin) {
+                GstBin *bin = GST_BIN(renderer_type[i]->pipeline);
+                GstElement *decode = gst_bin_get_by_name(bin, "mirror_decode");
+                GstElement *convert = gst_bin_get_by_name(bin, "mirror_convert");
+                GstPad *sink = convert ? gst_element_get_static_pad(convert, "sink") : NULL;
+                if (decode && sink)
+                    g_signal_connect_object(decode, "pad-added", G_CALLBACK(apple_cast_relink_video),
+                                            sink, G_CONNECT_AFTER);
+                if (sink) gst_object_unref(sink);
+                if (convert) gst_object_unref(convert);
+                if (decode) gst_object_unref(decode);
+            }
+#endif
             GstClock *clock = gst_system_clock_obtain();
             g_object_set(clock, "clock-type", GST_CLOCK_TYPE_REALTIME, NULL);
             gst_pipeline_use_clock(GST_PIPELINE_CAST(renderer_type[i]->pipeline), clock);

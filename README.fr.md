@@ -6,7 +6,14 @@
 
 Récepteur AirPlay pour la recopie d’écran et l’audio sous Windows, avec transfert de fichiers AirDrop bidirectionnel, facultatif et expérimental.
 
-> Version actuelle **v2.0.3** ; versions précédentes v2.0.2 et v1.0.1 (anciennement v2026.12.04). [v2.0.3 Release](https://github.com/svip1321/Apple-Cast/releases/tag/v2.0.3)
+> Version actuelle **v2.0.5** ; versions précédentes v2.0.3, v2.0.2 et v1.0.1 (anciennement v2026.12.04). [v2.0.5 Release](https://github.com/svip1321/Apple-Cast/releases/tag/v2.0.5)
+
+### v2.0.5 · Correctif de compatibilité Windows 11 (2026-12-30)
+
+- Corrige l’absence de réponse du clavier et de la souris dans certaines fenêtres visibles de Windows 11 en revenant sur la technique de fenêtre arrondie à couches susceptible de gêner les entrées et le focus. Les boutons et animations sont conservés.
+- Rétablit la sortie du décodeur GStreamer après la reconnexion suivant la mise en veille de l’écran, corrige la couche de déplacement transparente qui masquait les commandes et utilise le curseur flèche normal. Le redimensionnement aux coins reste disponible.
+- Détecte les versions 2.0.1–2.0.4 et le dossier existant, arrête les anciens processus et le service AirDrop facultatif avant le remplacement. Les données sont conservées, sans installation automatique de pilotes.
+- La qualité, les paramètres de latence et les améliorations AirDrop sont inchangés. Le développeur signale 15 démarrages H.265, 6 H.264 et deux reprises simulées de 60 images chacune. Le MSI a réussi 67 tests de régression, six cycles locaux de service et 1 131 contrôles de fichiers ; la validation physique Windows 11/iPhone reste à confirmer.
 
 ### v2.0.3 · Fenêtres, AirPlay et AirDrop (2026-12-30)
 
@@ -15,7 +22,7 @@ Récepteur AirPlay pour la recopie d’écran et l’audio sous Windows, avec tr
 - **AirDrop :** moteur NekoDrop conservé, avec corrections de la découverte continue, de l'actualisation, de la récupération BLE/liaison, des délais d'envoi/réception, des accusés tardifs, de l'annulation et du nettoyage des tâches. Pilotes/services optionnels configurés séparément ; le MSI ne les installe pas automatiquement. Compatibilité selon le matériel.
 - **Installation et validation :** sept langues avec repli anglais, raccourcis Bureau et Démarrer, désinstallation, choix de répertoire et données utilisateur isolées. 31 interfaces, quatre cycles AirPlay et deux AirDrop locaux, 67 tests de régression dont des transferts bidirectionnels en boucle locale avec le moteur réel, et extraction exacte de 1 131 fichiers validés. L'audio/vidéo sans fil et AirDrop avec un iPhone physique restent à vérifier pour ce build.
 
-> Les informations v2.0.2 ci-dessous sont conservées à titre historique. Voir [structure du code](SOURCE.md) et [notes de compilation MSI](packaging/msi-v2.0.3/README.md) pour v2.0.3.
+> Les informations v2.0.3, v2.0.2 ci-dessous sont conservées à titre historique. Voir [structure du code](SOURCE.md) et [notes de compilation MSI](packaging/msi-v2.0.5/README.md) pour v2.0.5.
 
 **Mise à jour d’installation 2.0.2 :** taille logique d’origine 1200×720 ; conversion DPI en pixels physiques sans modifier le layout WebView ni les proportions vidéo. Le MSI propose d’abord sept langues, présélectionne la langue système prise en charge ou l’anglais, modifiable manuellement. Raccourcis Bureau et Démarrer, `uninstall.exe` invoquant la désinstallation Windows Installer interactive et conservant les données individuelles. Pilotes AirDrop distincts ; alertes système/UAC et coins gérés par Windows.
 
@@ -44,7 +51,7 @@ AirPlay normal : réseau local accessible entre les appareils, Ethernet ou Wi-Fi
 3. Si WebView2 manque, installer Evergreen x64 de Microsoft. Si Smart App Control bloque des composants, préférer une version signée de confiance ou l’avis de l’administrateur plutôt que désactiver les protections générales.
 4. AirDrop n’est pas nécessaire pour AirPlay et requiert une configuration explicite distincte.
 
-**MSI 2.0.3 :** exécuter l’installateur correspondant, choisir le chemin (par défaut C:\Program Files\Apple Cast), démarrer depuis le menu Démarrer et désinstaller dans Paramètres Windows. Données, journaux et cache WebView2 sous %LOCALAPPDATA%\Apple Cast\data. Pas d’installation automatique de pilote AirDrop ; voir section 7 et [guide MSI](INSTALL-MSI.md). Un test non signé n’est pas une certification Store.
+**MSI 2.0.5 :** exécuter l’installateur correspondant, choisir le chemin (par défaut C:\Program Files\Apple Cast), démarrer depuis le menu Démarrer et désinstaller dans Paramètres Windows. Données, journaux et cache WebView2 sous %LOCALAPPDATA%\Apple Cast\data. Pas d’installation automatique de pilote AirDrop ; voir section 7 et [guide MSI](INSTALL-MSI.md). Un test non signé n’est pas une certification Store.
 
 ## 4. Connexion pas à pas
 

@@ -13,13 +13,6 @@ from .feed_guard import reference_files
 from .receiver import Receiver
 
 
-def _frame_entry(chrome, build):
-    # Older DLLs and Windows 10 retain their original frame.
-    if build >= 22000:
-        return getattr(chrome, "AttachAppleCastFrame11", chrome.AttachAppleCastFrame)
-    return chrome.AttachAppleCastFrame
-
-
 def run(instance_notice):
     # Establish per-monitor scaling before WinForms creates any HWND.
     if sys.getwindowsversion().build >= 15063:
@@ -68,9 +61,8 @@ def run(instance_notice):
     # A missing runtime must not strand the user in an unmovable window.
     try:
         chrome = ctypes.WinDLL(str(Path(__file__).with_name("AppleCastChrome.dll")))
-        attach_frame = _frame_entry(chrome, sys.getwindowsversion().build)
-        attach_frame.argtypes = (wintypes.HWND, wintypes.HWND)
-        attach_frame.restype = wintypes.BOOL
+        chrome.AttachAppleCastFrame.argtypes = (wintypes.HWND, wintypes.HWND)
+        chrome.AttachAppleCastFrame.restype = wintypes.BOOL
         chrome.SetAppleCastTheme.argtypes = (wintypes.HWND, wintypes.BOOL)
         chrome.SetAppleCastTheme.restype = None
     except (OSError, AttributeError):
@@ -91,7 +83,7 @@ def run(instance_notice):
                          min(area.Height, round(window.initial_height * dpi / 96)))
         form.Location = Point(area.Left + max(0, (area.Width - form.Width) // 2),
                               area.Top + max(0, (area.Height - form.Height) // 2))
-        if not chrome or not attach_frame(handle, form.webview.Handle.ToInt64()):
+        if not chrome or not chrome.AttachAppleCastFrame(handle, form.webview.Handle.ToInt64()):
             form.FormBorderStyle = FormBorderStyle.Sizable
             logging.getLogger(__name__).warning("DirectComposition unavailable, keeping the system frame")
 
@@ -265,8 +257,7 @@ def run(instance_notice):
         # DWM expects COLORREF values (0x00BBGGRR).
         caption = 0x000000 if dark_theme else 0xF0F5F2
         text = 0xEFF5ED if dark_theme else 0x202818
-        # The native frame owns the corner policy across theme changes.
-        for attribute, color in ((20, int(dark_theme)), (35, caption), (36, text)):
+        for attribute, color in ((20, int(dark_theme)), (33, 2), (35, caption), (36, text)):
             value = wintypes.DWORD(color)
             set_attribute(handle, attribute, ctypes.byref(value), ctypes.sizeof(value))
 

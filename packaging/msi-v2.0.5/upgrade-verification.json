@@ -1,0 +1,16 @@
+{
+  "previous_versions": [
+    "2.0.1",
+    "2.0.2",
+    "2.0.3",
+    "2.0.4"
+  ],
+  "same_upgrade_code": true,
+  "distinct_product_codes": true,
+  "previous_custom_directory_simulated": true,
+  "native_appsearch_directory_verified": true,
+  "close_action_before_install_validate": true,
+  "existing_service_stop_only": true,
+  "no_auto_restart": true,
+  "real_install_upgrade": "not performed on user machine"
+}

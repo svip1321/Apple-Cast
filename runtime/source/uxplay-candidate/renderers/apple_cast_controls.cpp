@@ -111,6 +111,15 @@ extern "C" void apple_capsule_layout(HWND host, BOOL fullscreen, BOOL pinned, BO
     b.shown = true;
 }
 
+// Both popups belong to the video thread. Ask the actual controls so that
+// a hidden capsule never makes a dead area in the draggable picture.
+extern "C" BOOL apple_capsule_hit(LPARAM screenPoint) {
+    if (!bar || !bar->shown) return FALSE;
+    POINT point{GET_X_LPARAM(screenPoint), GET_Y_LPARAM(screenPoint)};
+    return PtInRect(&bar->bounds, point) &&
+           SendMessageW(bar->window, WM_NCHITTEST, 0, screenPoint) == HTCLIENT;
+}
+
 extern "C" void apple_capsule_hide(void) {
     if (!bar || !bar->shown) return;
     auto& b = *bar;

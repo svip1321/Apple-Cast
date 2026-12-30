@@ -6,7 +6,14 @@
 
 **AirPlay screen mirroring and audio reception for Windows, plus optional experimental bidirectional AirDrop.** A local control panel coordinates a separate media engine and file-transfer manager.
 
-> Current release **v2.0.3**; previous releases v2.0.2 and v1.0.1 (formerly v2026.12.04). [v2.0.3 Release](https://github.com/svip1321/Apple-Cast/releases/tag/v2.0.3)
+> Current release **v2.0.5**; previous releases v2.0.3, v2.0.2 and v1.0.1 (formerly v2026.12.04). [v2.0.5 Release](https://github.com/svip1321/Apple-Cast/releases/tag/v2.0.5)
+
+### v2.0.5 · Windows 11 compatibility hotfix (2026-12-30)
+
+- **Window input:** Addresses an unresponsive keyboard and mouse in visible windows on affected Windows 11 systems by reverting the layered rounded-window approach suspected of interfering with input and focus. Keeps the traffic-light controls and their animations.
+- **Mirroring:** Restores the GStreamer decoder output on reconnection after screen sleep; fixes the transparent drag layer obscuring window controls, uses a normal arrow cursor, and retains corner resizing.
+- **In-place upgrades:** Detects versions 2.0.1–2.0.4 and the existing install path; closes old app/mirroring processes and stops the existing optional AirDrop service before replacing files. Preserves user data and does not install drivers automatically.
+- **Compatibility and validation:** Picture quality, audio/video latency settings and AirDrop improvements are unchanged. Developer-reported checks include 15 H.265 and 6 H.264 starts, plus two simulated sleep recoveries producing 60 frames each. The MSI passed 67 regressions, six local service cycles and 1,131 extracted-file checks; physical Windows 11/iPhone wireless acceptance remains to be confirmed.
 
 ### v2.0.3 · Window, AirPlay and AirDrop updates (2026-12-30)
 
@@ -15,7 +22,7 @@
 - **AirDrop:** retains the NekoDrop engine and integrates fixes in its surrounding discovery, refresh, BLE/link recovery, send/receive deadlines, late receipts, cancellation and task cleanup logic. Optional AirDrop drivers/services remain separately configured; the main MSI never installs them automatically. Hardware compatibility varies.
 - **Installation and validation:** seven installer languages with English fallback, desktop and Start shortcuts, uninstall entry, installation directory handling and per-user data isolation remain. All 31 bridge interfaces were present; four local AirPlay and two AirDrop service start/stop rounds, 67 regression tests including real-engine bidirectional loopback transfers, and exact extraction of 1,131 installed files passed. Wireless iPhone audio/video and bidirectional AirDrop on this build have not yet been validated on a physical peer.
 
-> The v2.0.2 architecture and build documentation below remains historical reference. See [source layout](SOURCE.md) and the [v2.0.3 MSI build notes](packaging/msi-v2.0.3/README.md) for the current implementation.
+> The v2.0.2 architecture and build documentation below remains historical reference. See [source layout](SOURCE.md) and the [v2.0.5 MSI build notes](packaging/msi-v2.0.5/README.md) for the current implementation.
 
 **2.0.2 installation update:** restores the original 1200×720 logical window size, applying DPI only to physical pixels without changing WebView layout or video aspect ratio. The MSI first offers seven languages, preselects a supported system default or English, and allows manual selection. It creates desktop and Start menu shortcuts and installs `uninstall.exe`, which invokes standard interactive Windows Installer removal while retaining per-user data; AirDrop drivers remain separately managed. System-level prompts/UAC and window rounding are controlled by Windows.
 
@@ -49,7 +56,7 @@ AirPlay is network-based: Ethernet on the PC is supported when both devices shar
 3. If WebView2 is missing, install Microsoft's x64 Evergreen Runtime using the prompt. If Windows 11 Smart App Control blocks unsigned components, prefer a trusted signed build or administrator review rather than disabling system-wide protections.
 4. Standard AirPlay works without AirDrop setup. File transfer requires separate explicit per-PC configuration.
 
-**New MSI (2.0.3):** obtain the matching installer, select the installation directory (default C:\Program Files\Apple Cast), launch from Start and uninstall through Windows Settings. Per-user settings, logs and WebView2 cache remain under %LOCALAPPDATA%\Apple Cast\data. The MSI does not automatically install AirDrop drivers; follow Section 7 and the [MSI installation guide](INSTALL-MSI.md). An unsigned test build is not a Store-certified submission.
+**New MSI (2.0.5):** obtain the matching installer, select the installation directory (default C:\Program Files\Apple Cast), launch from Start and uninstall through Windows Settings. Per-user settings, logs and WebView2 cache remain under %LOCALAPPDATA%\Apple Cast\data. The MSI does not automatically install AirDrop drivers; follow Section 7 and the [MSI installation guide](INSTALL-MSI.md). An unsigned test build is not a Store-certified submission.
 
 ## 4. Connect an Apple device
 

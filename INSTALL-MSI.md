@@ -1,8 +1,8 @@
 # Apple Cast · Windows MSI 安装与隔空投送使用指南
 
-> 当前正式版本 **2.0.3** 已通过 MSI 与本机服务验证。2.0.3 延续七语言、安装路径及独立 AirDrop 驱动规则，但改为当前 `main.pyw` 的 Python / pywebview（WebView2）与 C++ 原生窗口组件，不再依赖此前单独的 C# 宿主和 Python 后台启动入口。iPhone 真机无线验收待完成。
+> 当前正式版本 **2.0.5** 已通过 MSI 与本机服务验证。2.0.5 延续七语言、安装路径及独立 AirDrop 驱动规则，但改为当前 `main.pyw` 的 Python / pywebview（WebView2）与 C++ 原生窗口组件，不再依赖此前单独的 C# 宿主和 Python 后台启动入口。iPhone 真机无线验收待完成。
 
-> 本文为 2.0.3 MSI 的独立操作说明。正式 2.0.3 MSI 以完成验证的发行文件为准，旧宿主测试候选、合成测试包不属于正式发行版。1.0.1 保留原有 ZIP 发行方式；不把新版文件冒充旧版。
+> 本文为 2.0.5 MSI 的独立操作说明。正式 2.0.5 MSI 以完成验证的发行文件为准，旧宿主测试候选、合成测试包不属于正式发行版。1.0.1 保留原有 ZIP 发行方式；不把新版文件冒充旧版。
 
 ## 一、先了解两个部分
 
@@ -12,10 +12,10 @@
 ## 二、主程序安装
 
 1. 确认接收电脑为 Windows 10/11 x64，具备 .NET Framework 4.8 与 Microsoft Edge WebView2 Runtime。没有运行时请从微软官方下载 x64 Evergreen Runtime：<https://developer.microsoft.com/microsoft-edge/webview2/>。当前安装包不内嵌个人配置或 WebView2 浏览器档案。
-2. 获取正确发行文件：在项目发布区选择 2.0.3 的 x64 MSI。不要把 `host-preview` 或合成测试目录内的文件当作正式程序。下载后可以在 PowerShell 使用 `Get-FileHash -Algorithm SHA256 '文件完整路径.msi'` 对比发布者提供的摘要。
+2. 获取正确发行文件：在项目发布区选择 2.0.5 的 x64 MSI。不要把 `host-preview` 或合成测试目录内的文件当作正式程序。下载后可以在 PowerShell 使用 `Get-FileHash -Algorithm SHA256 '文件完整路径.msi'` 对比发布者提供的摘要。
 3. 双击 MSI，首个自定义向导页可选择简体中文、English、Deutsch、Español、Français、日本語、한국어。默认按 Windows 用户语言 ID 匹配，未支持语言回退英文；仍可手动选择。随后阅读原始许可证并接受适用条款；在安装向导中选择安装位置。默认位置为系统的 `C:\Program Files\Apple Cast`（以实际 Windows 的 Program Files 路径及用户选择为准）。页面中可选择不同本地父目录：例如选择 C:\TEMP，实际安装到 C:\TEMP\Apple Cast；已经选择最后一级 Apple Cast 时不再重复创建。比如 `D:\Apps\Apple Cast`。
 4. Windows 可能显示管理员权限确认，确认安装包确实来自可信发布者后继续。未签名测试包不等于获得微软或 Apple 官方认可，不建议为了运行程序全局关闭安全防护、下载不明驱动或导入第三方证书。
-5. 安装结束后默认在公共桌面创建 Apple Cast 快捷方式，并在开始菜单的所有应用中创建 Apple Cast 入口；两者均直接启动选择安装目录中的 AppleCast.exe，非广告式快捷方式。卸载时由 Windows Installer 自动清理。无需额外安装 Python。2.0.3 的 AppleCast.exe 直接封装当前 main.pyw，通过 pywebview / WebView2 加载界面，并使用 C++ 原生窗口组件；不再单独启动 2.0.2 的 AppleCastBackend.exe。
+5. 安装结束后默认在公共桌面创建 Apple Cast 快捷方式，并在开始菜单的所有应用中创建 Apple Cast 入口；两者均直接启动选择安装目录中的 AppleCast.exe，非广告式快捷方式。卸载时由 Windows Installer 自动清理。无需额外安装 Python。2.0.5 的 AppleCast.exe 直接封装当前 main.pyw，通过 pywebview / WebView2 加载界面，并使用 C++ 原生窗口组件；不再单独启动 2.0.2 的 AppleCastBackend.exe。
 6. 第一次启动会在当前 Windows 用户的独立数据区创建配置和 WebView2 存储；不要把旧机器的个人数据复制进去。
 
 ### 管理员/企业部署（可选）
@@ -23,12 +23,14 @@
 在已授权的管理员终端中可以使用标准 Windows Installer 静默参数。例如：
 
 ```bat
-msiexec /i "AppleCast-2.0.3-x64.msi" /qn /norestart INSTALLFOLDER="D:\Apps\Apple Cast" /l*v "%TEMP%\AppleCast-install.log"
+msiexec /i "AppleCast-2.0.5-x64.msi" /qn /norestart INSTALLFOLDER="D:\Apps\Apple Cast" /l*v "%TEMP%\AppleCast-install.log"
 ```
 
 这是主程序的静默安装，显式 INSTALLFOLDER 参数按指定完整路径处理，不自动添加目录，不会配置 AirDrop。安装器语言选择不改变 Windows 系统 UAC、系统错误提示或原始许可证正文的语言，窗口外观由 Windows 原生桌面窗口管理器决定。日志可能包含用户名、路径等信息；反馈前先脱敏。安装器当前未作微软商店签名或上架适配。
 
 ## 三、数据目录、更新和卸载
+
+**2.0.5 覆盖升级**：直接运行新版 MSI，不需要手动卸载 2.0.1–2.0.4。安装器通过同一 Windows Installer 升级标识识别旧版，默认定位旧安装目录；确认安装后关闭旧安装目录内 Apple Cast 及投屏相关进程，并停止已安装的可选 NekoDrop 服务，防止旧文件被占用。运行中的投屏或文件传输会中断，请先保存工作。安装器不会删除用户配置、收到的文件或驱动，也不会自动重启旧进程；重新开启接收时由应用按需启动服务。升级规则、路径恢复及隔离关停逻辑经过验证，真实旧版覆盖安装仍需目标机验收。
 
 | 位置 | 用途 | 行为 |
 |---|---|---|
@@ -154,7 +156,7 @@ msiexec /i "AppleCast-2.0.3-x64.msi" /qn /norestart INSTALLFOLDER="D:\Apps\Apple
 
 构建工具采用 WiX Toolset 3.14.1 的官方便携二进制（<https://www.nuget.org/packages/wix/3.14.1>），无需在目标用户电脑安装 WiX。通过 NuGet 获取后仅解压到开发者隔离构建区，`tools` 文件夹内应包含 candle.exe、light.exe 和 WixUIExtension.dll。
 
-**2.0.3 当前构建：** 在独立副本应用 [MSI 专用补丁和构建步骤](packaging/msi-v2.0.3/README.md)，按 current `main.pyw`、pywebview 和原生窗口组件生成干净载荷，再本地化并行政解包逐项核验。原项目源文件不改。
+**2.0.5 当前构建：** 在独立副本应用 [MSI 专用补丁和构建步骤](packaging/msi-v2.0.5/README.md)，按 current `main.pyw`、pywebview 和原生窗口组件生成干净载荷，再本地化并行政解包逐项核验。原项目源文件不改。
 
 ### 2.0.2 历史 C# 宿主构建（仅供参考）
 

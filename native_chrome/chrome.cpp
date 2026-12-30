@@ -5,7 +5,6 @@
 
 namespace {
 constexpr UINT_PTR Id = 0x43415354;
-constexpr int Win11RadiusDip = 20;
 constexpr wchar_t StripClass[] = L"AppleCast.FrameInput.1";
 int hit(HWND form, POINT pt) {
     RECT rc{};
@@ -61,8 +60,8 @@ LRESULT CALLBACK stripProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, msg, w, l);
 }
 
-// Windows 11 uses an antialiased composition edge instead of DWM's fixed
-// radius. The Windows 10 rendering path keeps its original settings.
+// Windows 10 lacks DWM rounded corners. Keep the WebView inside the curve
+// and let DirectComposition render the antialiased outer edge over the desktop.
 struct Backdrop {
     template<class T> using Ptr = Microsoft::WRL::ComPtr<T>;
     std::shared_ptr<openos_overlay::Device> dev = openos_overlay::Device::acquire();
@@ -71,19 +70,13 @@ struct Backdrop {
     Ptr<IDCompositionRectangleClip> clip;
     Ptr<IDCompositionSurface> pixel;
     bool dark = false;
-    const bool custom;
-    explicit Backdrop(HWND h, bool useCustom = false) : custom(useCustom) {
+    explicit Backdrop(HWND h) {
         using openos_overlay::check;
         auto* d = dev->comp.Get();
         check(d->CreateTargetForHwnd(h, FALSE, &target));
         check(d->CreateVisual(&root));
         check(d->CreateVisual(&fill));
         check(d->CreateRectangleClip(&clip));
-        if (custom) {
-            check(root->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT));
-            check(clip->SetLeft(0.f));
-            check(clip->SetTop(0.f));
-        }
         check(root->SetClip(clip.Get()));
         check(root->AddVisual(fill.Get(), TRUE, nullptr));
         check(target->SetRoot(root.Get()));
@@ -185,11 +178,7 @@ struct Frame {
         place(1, 0, title, edge, height-title);
         place(2, width-edge, title, edge, height-title);
         place(3, edge, height-edge, width-2*edge, edge);
-        if (backdrop) {
-            int radius = backdrop->custom ? std::min({MulDiv(Win11RadiusDip,dpi,96),width/2,height/2})
-                                          : MulDiv(9,dpi,96);
-            backdrop->resize(web,width,height,zoom ? 0 : radius);
-        }
+        if (backdrop) backdrop->resize(web,width,height,zoom ? 0 : MulDiv(9,dpi,96));
         controls.move(location());
         controls.setMaximized(zoom);
         POINT pt{};
@@ -225,20 +214,6 @@ LRESULT CALLBACK frameProc(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR id, DW
         return 0;
     case WM_NCPAINT: return 0;
     case WM_NCACTIVATE: return DefWindowProcW(h, msg, w, -1);
-    case WM_ERASEBKGND:
-        if (frame.backdrop && frame.backdrop->custom) return 1;
-        break;
-    case WM_PAINT:
-        if (frame.backdrop && frame.backdrop->custom) {
-            // WinForms has already created a redirected HWND. Clear its
-            // glass backing to transparent black, including the four corners.
-            PAINTSTRUCT ps{};
-            HDC dc = BeginPaint(h, &ps);
-            FillRect(dc, &ps.rcPaint, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-            EndPaint(h, &ps);
-            return 0;
-        }
-        break;
     case WM_NCHITTEST: {
         POINT pt{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
         ScreenToClient(h, &pt);
@@ -265,7 +240,7 @@ LRESULT CALLBACK frameProc(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR id, DW
 }
 }
 
-static BOOL attachFrame(HWND h, HWND web, bool win11) noexcept {
+extern "C" __declspec(dllexport) BOOL WINAPI AttachAppleCastFrame(HWND h, HWND web) noexcept {
     if (GetWindowThreadProcessId(h, nullptr) != GetCurrentThreadId() || !IsChild(h, web)) return FALSE;
     DWORD_PTR old{};
     if (GetWindowSubclass(h, frameProc, Id, &old)) return TRUE;
@@ -275,37 +250,17 @@ static BOOL attachFrame(HWND h, HWND web, bool win11) noexcept {
         if (!SetWindowSubclass(h, frameProc, Id, reinterpret_cast<DWORD_PTR>(frame.get()))) return FALSE;
         auto* installed = frame.release();
         DWORD corners = 2, border = 0xfffffffe;
-        if (!win11) {
-            if (FAILED(DwmSetWindowAttribute(h, 33, &corners, sizeof(corners)))) {
-                try {
-                    installed->backdrop = std::make_unique<Backdrop>(h);
-                    SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_NOREDIRECTIONBITMAP);
-                } catch (...) {} // Preserve the existing Windows 10 fallback.
-            }
-        } else {
+        if (FAILED(DwmSetWindowAttribute(h, 33, &corners, sizeof(corners)))) {
             try {
-                auto backdrop = std::make_unique<Backdrop>(h, true);
-                // A pre-existing WinForms HWND cannot opt into NOREDIRECTIONBITMAP.
-                // Isolate the opaque WebView before enabling transparent margins.
-                const MARGINS glass{-1,-1,-1,-1};
-                const auto webStyle = GetWindowLongPtrW(web, GWL_EXSTYLE);
-                SetWindowLongPtrW(web, GWL_EXSTYLE, webStyle | WS_EX_LAYERED);
-                if (SetLayeredWindowAttributes(web, 0, 255, LWA_ALPHA) &&
-                        SUCCEEDED(DwmExtendFrameIntoClientArea(h, &glass))) {
-                    installed->backdrop = std::move(backdrop);
-                    corners = 1; // Do not double-clip the custom radius.
-                } else {
-                    SetWindowLongPtrW(web, GWL_EXSTYLE, webStyle);
-                }
-            } catch (...) {} // Use DWM's native rounding if setup failed.
-            DwmSetWindowAttribute(h, 33, &corners, sizeof(corners));
+                installed->backdrop = std::make_unique<Backdrop>(h);
+                SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_NOREDIRECTIONBITMAP);
+            } catch (...) {} // DWM without rounded-corner support can still host a full-size client.
         }
         DwmSetWindowAttribute(h, 34, &border, sizeof(border));
         // WS_CAPTION and WS_THICKFRAME are DWM's animation eligibility flags.
         // WM_NCCALCSIZE removes the entire non-client area, including all
         // caption buttons. Never switch frame styles while minimizing.
-        SetWindowLongPtrW(h, GWL_STYLE, (GetWindowLongPtrW(h, GWL_STYLE) & ~WS_POPUP) |
-                          WS_OVERLAPPEDWINDOW | (win11 && installed->backdrop ? WS_CLIPCHILDREN : 0));
+        SetWindowLongPtrW(h, GWL_STYLE, (GetWindowLongPtrW(h, GWL_STYLE) & ~WS_POPUP) | WS_OVERLAPPEDWINDOW);
         BOOL disabled = FALSE;
         DwmSetWindowAttribute(h, DWMWA_TRANSITIONS_FORCEDISABLED, &disabled, sizeof(disabled));
         SetWindowPos(h, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE |
@@ -313,14 +268,6 @@ static BOOL attachFrame(HWND h, HWND web, bool win11) noexcept {
         installed->layout(true);
         return TRUE;
     } catch (...) { return FALSE; }
-}
-
-extern "C" __declspec(dllexport) BOOL WINAPI AttachAppleCastFrame(HWND h, HWND web) noexcept {
-    return attachFrame(h, web, false);
-}
-
-extern "C" __declspec(dllexport) BOOL WINAPI AttachAppleCastFrame11(HWND h, HWND web) noexcept {
-    return attachFrame(h, web, true);
 }
 
 extern "C" __declspec(dllexport) void WINAPI SetAppleCastTheme(HWND h, BOOL dark) noexcept {

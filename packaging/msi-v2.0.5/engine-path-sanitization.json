@@ -1,0 +1,22 @@
+{
+  "source_sha256": "ddc11b2bf24d712e5954eb3142d0f0f2d1b94ae10f79b718bd51012bc24d0762",
+  "packaged_sha256": "6ba5537d615b018404e6ba4a35fe71a6d5cb32c21c716dec3e881716a5f701de",
+  "changes": [
+    {
+      "offset": 545912,
+      "length": 85,
+      "relative_source": "uxplay-candidate/uxplay.cpp"
+    },
+    {
+      "offset": 567920,
+      "length": 101,
+      "relative_source": "uxplay-candidate/renderers/audio_renderer.c"
+    },
+    {
+      "offset": 569888,
+      "length": 101,
+      "relative_source": "uxplay-candidate/renderers/video_renderer.c"
+    }
+  ],
+  "all_executable_sections_unchanged": true
+}

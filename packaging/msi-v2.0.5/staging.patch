@@ -1,0 +1,178 @@
+--- a/main.pyw
++++ b/main.pyw
+@@ -3,6 +3,7 @@
+ from ctypes import wintypes
+ from pathlib import Path
+ import sys
++import os
+ import traceback
+ 
+ sys.dont_write_bytecode = True
+@@ -63,10 +64,10 @@
+         run(notice)
+     except Exception as error:
+         program = sys.executable if getattr(sys, "frozen", False) else __file__
+-        log = Path(program).resolve().parent / "data" / "startup.log"
++        log = (Path(os.environ["LOCALAPPDATA"]) / "Apple Cast" / "data" if getattr(sys, "frozen", False) else Path(program).resolve().parent / "data") / "startup.log"
+         message = str(error)
+         try:
+-            log.parent.mkdir(exist_ok=True)
++            log.parent.mkdir(parents=True, exist_ok=True)
+             log.write_text(traceback.format_exc(), encoding="utf-8")
+             message += f"\n\n日志：{log}"
+         except OSError:
+--- a/apple_cast/app.py
++++ b/apple_cast/app.py
+@@ -44,10 +44,10 @@
+ 
+     root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
+     data_dir = root / "data"
+-    if getattr(sys, "frozen", False) and os.environ.pop("APPLECAST_PORTABLE", "") == "1":
++    if getattr(sys, "frozen", False):
+         # Each packaged version is immutable. Settings and device identity stay on this PC.
+         from System import Environment
+-        local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
++        local = os.environ.get("LOCALAPPDATA") or Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+         data_dir = Path(local) / "Apple Cast" / "data"
+         data_dir.mkdir(parents=True, exist_ok=True)
+     receiver = Receiver(root, data_dir)
+--- a/tools/build_msi.py
++++ b/tools/build_msi.py
+@@ -162,38 +162,21 @@
+             raise ValueError(f"Missing required file: {rel}")
+     if not any(r.startswith("components/") for r in files):
+         raise ValueError("Missing application components")
+-    native=bool((NATIVE_SDK|{NATIVE_WORKER}).intersection(files))
+-    if require_native and not native:
+-        raise ValueError("Final MSI requires the verified native C# host and packaged Python worker")
+-    if native:
+-        mandatory=NATIVE_SDK|{NATIVE_WORKER,"components/apple_cast/native_bridge.js",
+-                              "components/apple_cast/web/index.html","components/base_library.zip"}
+-        if not mandatory.issubset(files):
+-            raise ValueError(f"Incomplete native-host payload: {sorted(mandatory-set(files))}")
+-        if not any(re.fullmatch(r"components/python3\d+\.dll",name,re.I) for name in files):
+-            raise ValueError("Packaged Python worker runtime missing")
+-        if any(name.lower().startswith("components/webview/") for name in files):
+-            raise ValueError("Legacy pywebview frontend is not allowed in the native distribution")
+-        for binary in NATIVE_SDK|{"AppleCast.exe",NATIVE_WORKER}:
+-            image=(root/binary).read_bytes()
+-            if len(image)<64 or image[:2]!=b"MZ":
+-                raise ValueError(f"Invalid native-host binary: {binary}")
+-            off=int.from_bytes(image[60:64],"little")
+-            if off+24>len(image) or image[off:off+4]!=b"PE\x00\x00":
+-                raise ValueError(f"Invalid PE header: {binary}")
+-            machine=int.from_bytes(image[off+4:off+6],"little")
+-            optional=off+24
+-            optional_magic=int.from_bytes(image[optional:optional+2],"little")
+-            clr_offset=optional+(112 if optional_magic==0x20b else 96)+14*8
+-            has_clr=(clr_offset+8<=len(image) and
+-                     int.from_bytes(image[clr_offset:clr_offset+4],"little")!=0)
+-            if binary in {"AppleCast.exe",NATIVE_WORKER,"WebView2Loader.dll"} and (
+-                    machine!=0x8664 or optional_magic!=0x20b):
+-                raise ValueError(f"x64 PE32+ required: {binary}")
+-            if binary=="AppleCast.exe" and not has_clr:
+-                raise ValueError("Root AppleCast.exe must be the compiled C# native host")
+-            if binary==NATIVE_WORKER and has_clr:
+-                raise ValueError("AppleCastBackend.exe must be the native PyInstaller worker")
++    if (NATIVE_SDK|{NATIVE_WORKER}).intersection(files):
++        raise ValueError("Stale C# host files in current payload")
++    mandatory={"components/apple_cast/web/index.html","components/base_library.zip","components/apple_cast/AppleCastChrome.dll","components/python315.dll"}
++    if not mandatory.issubset(files):
++        raise ValueError(f"Missing current host files: {mandatory-set(files)}")
++    for name in ("Python.Runtime.dll","Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.WinForms.dll"):
++        if not any(p.endswith("/"+name) for p in files):
++            raise ValueError(f"Missing current runtime {name}")
++    if not any(p.startswith("components/webview/") for p in files):
++        raise ValueError("Current pywebview runtime missing")
++    for name in ("AppleCast.exe","components/apple_cast/AppleCastChrome.dll","components/python315.dll"):
++        binary=(root/name).read_bytes()
++        off=int.from_bytes(binary[60:64],"little")
++        if binary[:2]!=b"MZ" or binary[off:off+4]!=b"PE\x00\x00" or int.from_bytes(binary[off+4:off+6],"little")!=0x8664:
++            raise ValueError(f"Expected x64 PE: {name}")
+     audit_embedded_airdrop(root,files)
+     audit_producer_identifiers(root,files)
+     return files
+@@ -288,6 +271,23 @@
+     element(product,"MediaTemplate", EmbedCab="yes", CompressionLevel="high",
+             MaximumUncompressedMediaSize="1500")
+     element(product,"Property", Id="WIXUI_INSTALLDIR", Value="INSTALLFOLDER")
++    # Resolve the installed program's registered MSI component, not arbitrary
++    # files on disk. With no file signature, AppSearch returns its directory.
++    previous=element(product,"Property", Id="ACPREVIOUSFOLDER", Secure="yes")
++    element(previous,"ComponentSearch", Id="ACFindPreviousExe", Guid=stable_guid(flavor+":file:applecast.exe"), Type="file")
++    restore=element(product,"SetProperty", Id="INSTALLFOLDER", Value="[ACPREVIOUSFOLDER]", Before="CostFinalize", Sequence="both", Action="ACRestorePreviousFolder")
++    restore.text="WIX_UPGRADE_DETECTED AND ACPREVIOUSFOLDER AND NOT INSTALLFOLDER"
++
++    element(product,"Property", Id="MSIRMSHUTDOWN", Value="1")
++    element(product,"Property", Id="MSIDISABLERMRESTART", Value="1")
++    # Immediate executable uses ONLY MSI-registered old program paths (not
++    # an arbitrary public property); close before file-in-use validation.
++    if not preview:
++        element(product,"Binary", Id="ACStopInstalledCast", SourceFile=str(Path(__file__).resolve().parents[2]/"StopInstalledCast.exe"))
++        element(product,"CustomAction", Id="ACStopPreviousProcesses", BinaryKey="ACStopInstalledCast", ExeCommand="", Execute="immediate", Return="check")
++        seq=element(product,"InstallExecuteSequence")
++        element(seq,"Custom", Action="ACStopPreviousProcesses", Before="InstallValidate").text="WIX_UPGRADE_DETECTED AND NOT Installed"
++        element(seq,"StopServices").text="WIX_UPGRADE_DETECTED AND NOT Installed"
+     element(product,"Property", Id="ARPCONTACT", Value="Clumsy Fawn")
+     element(product,"Property", Id="ARPHELPLINK", Value="https://github.com/svip1321/Apple-Cast")
+     element(product,"Property", Id="ARPURLINFOABOUT", Value="https://github.com/svip1321/Apple-Cast")
+@@ -338,6 +338,9 @@
+     element(shortcut_component,"RegistryValue",Root="HKMU",
+             Key="Software\\Clumsy Fawn\\"+shortcut_name,Name="ShortcutsInstalled",
+             Type="integer",Value="1",KeyPath="yes")
++    # Stop the optional existing service, never install/delete/reconfigure it.
++    if not preview:
++        element(shortcut_component,"ServiceControl", Id="ACStopExistingDrop", Name="NekoDropService", Stop="install", Wait="yes")
+     refs.append(shortcut_id)
+     feature=element(product,"Feature",Id="Complete",Title=name,Level="1",Display="expand",
+                     ConfigurableDirectory="INSTALLFOLDER")
+--- a/tools/localize_msi.py
++++ b/tools/localize_msi.py
+@@ -79,7 +79,7 @@
+     rows=[
+         ("SetTargetPath","[WIXUI_INSTALLDIR]","1",1),
+         ("[ACAPPEND]","0","1",2),
+-        ("[ACAPPEND]","1","NOT "+SUFFIX,3),
++        ("[ACAPPEND]","1","NOT "+SUFFIX+" AND NOT (WIX_UPGRADE_DETECTED AND ACPREVIOUSFOLDER AND INSTALLFOLDER ~= ACPREVIOUSFOLDER)",3),
+         ("[INSTALLFOLDER]","[INSTALLFOLDER]Apple Cast\\",'ACAPPEND="1"',4),
+         ("SetTargetPath","[WIXUI_INSTALLDIR]",'ACAPPEND="1"',5),
+         ("DoAction","WixUIValidatePath","NOT WIXUI_DONTVALIDATEPATH",6),
+--- a/tools/verify_msi.py
++++ b/tools/verify_msi.py
+@@ -63,7 +63,7 @@
+         assert props.get("WIXUI_INSTALLDIR")=="INSTALLFOLDER"
+         rows=query(db,"SELECT `File`,`FileName` FROM `File`")
+         assert len(rows)==len(manifest["files"]),(len(rows),len(manifest["files"]))
+-        assert not ({"ServiceInstall","ServiceControl","MsiDriverPackages"} & tables),"Installer must not install services/drivers"
++        assert not ({"ServiceInstall","MsiDriverPackages"} & tables),"Installer must not install services/drivers"
+         if "product_code" in manifest:
+             assert props["ProductCode"]==manifest["product_code"], "ProductCode mismatch"
+             file_names={r[1].rsplit("|",1)[-1]:r[0] for r in rows}
+@@ -93,7 +93,7 @@
+ 
+         if "CustomAction" in tables:
+             actions=query(db,"SELECT `Action`,`Type` FROM `CustomAction`")
+-            assert all(a[0].startswith("WixUI") or
++            assert all(a[0].startswith("WixUI") or (a[0]=="ACRestorePreviousFolder" and a[1]=="51") or (a[0]=="ACStopPreviousProcesses" and a[1]=="2") or
+                        ("ui_languages" in manifest and a[0].startswith("ACSetLang_") and a[1]=="51")
+                        for a in actions),actions
+             print("UI-only custom actions:",actions)
+@@ -110,7 +110,7 @@
+     assert msi.stat().st_size==manifest["msi_bytes"] and digest(msi)==manifest["msi_sha256"],"MSI hash mismatch"
+     verify_tables(msi,manifest)
+     if opts.extract:
+-        parent=Path(__file__).resolve().parents[1]/"cache"/"msi_work"
++        parent=Path(__file__).resolve().parents[2]/"temp"
+         parent.mkdir(exist_ok=True)
+         with tempfile.TemporaryDirectory(prefix="verify-admin-",dir=parent) as work:
+             work=Path(work).resolve()
+--- a/tools/verify_msi_ui.py
++++ b/tools/verify_msi_ui.py
+@@ -1,6 +1,6 @@
+ 
+ import ctypes as C,sys
+-sys.path.insert(0,"C:/Apple/tools")
++
+ import verify_msi as v
+ from localize_msi import LANGS,LANGIDS,SUFFIX
+ p=sys.argv[1]

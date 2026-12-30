@@ -1,7 +1,7 @@
 @echo off
 setlocal DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
-echo Checking AirDrop discovery and rebuilding the Windows 10 and Windows 11 window controls...
+echo Checking AirDrop discovery before rebuilding the original native window controls...
 if exist "tests\test_airdrop_discovery.py" (
     py -3.15 -B -m unittest discover -s tests -p "test_airdrop_discovery.py" -q
     if errorlevel 1 (
@@ -10,6 +10,11 @@ if exist "tests\test_airdrop_discovery.py" (
         pause
         exit /b 1
     )
+)
+if exist "runtime\msys64\ucrt64\bin\uxplay-animated.next" (
+    echo Using staged mirror engine for this build.
+) else (
+    echo Using current mirror engine for this build.
 )
 echo Building and verifying the current Apple Cast source, native window controls and AirDrop package...
 py -3.15 -B "%~dp0build_win_exe.py"
