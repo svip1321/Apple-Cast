@@ -53,8 +53,11 @@ add_library( renderers
 
 target_link_libraries ( renderers PUBLIC airplay )
 if (WIN32)
-  target_sources(renderers PRIVATE apple_cast_window.c apple_cast_composition.cpp)
-  target_link_libraries(renderers PUBLIC user32 gdi32 dcomp dxgi)
+  set(APPLE_CAST_CHROME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../native_chrome" CACHE PATH "Shared Apple Cast window controls")
+  target_include_directories(renderers PRIVATE "${APPLE_CAST_CHROME_DIR}")
+  target_sources(renderers PRIVATE apple_cast_window.c apple_cast_composition.cpp apple_cast_controls.cpp)
+  target_compile_features(renderers PRIVATE cxx_std_17)
+  target_link_libraries(renderers PUBLIC user32 gdi32 dcomp dxgi d3d11 d2d1 comctl32)
 endif()
 
 # hacks to fix cmake confusion due to links in path with macOS FrameWorks

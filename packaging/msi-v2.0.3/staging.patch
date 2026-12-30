@@ -1,0 +1,115 @@
+--- a/main.pyw
++++ b/main.pyw
+@@ -3,6 +3,7 @@
+ from ctypes import wintypes
+ from pathlib import Path
+ import sys
++import os
+ import traceback
+ 
+ sys.dont_write_bytecode = True
+@@ -63,10 +64,10 @@
+         run(notice)
+     except Exception as error:
+         program = sys.executable if getattr(sys, "frozen", False) else __file__
+-        log = Path(program).resolve().parent / "data" / "startup.log"
++        log = (Path(os.environ["LOCALAPPDATA"]) / "Apple Cast" / "data" if getattr(sys, "frozen", False) else Path(program).resolve().parent / "data") / "startup.log"
+         message = str(error)
+         try:
+-            log.parent.mkdir(exist_ok=True)
++            log.parent.mkdir(parents=True, exist_ok=True)
+             log.write_text(traceback.format_exc(), encoding="utf-8")
+             message += f"\n\n日志：{log}"
+         except OSError:
+--- a/apple_cast/app.py
++++ b/apple_cast/app.py
+@@ -51,10 +51,10 @@
+ 
+     root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
+     data_dir = root / "data"
+-    if getattr(sys, "frozen", False) and os.environ.pop("APPLECAST_PORTABLE", "") == "1":
++    if getattr(sys, "frozen", False):
+         # Each packaged version is immutable. Settings and device identity stay on this PC.
+         from System import Environment
+-        local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
++        local = os.environ.get("LOCALAPPDATA") or Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+         data_dir = Path(local) / "Apple Cast" / "data"
+         data_dir.mkdir(parents=True, exist_ok=True)
+     receiver = Receiver(root, data_dir)
+--- a/tools/build_msi.py
++++ b/tools/build_msi.py
+@@ -162,38 +162,21 @@
+             raise ValueError(f"Missing required file: {rel}")
+     if not any(r.startswith("components/") for r in files):
+         raise ValueError("Missing application components")
+-    native=bool((NATIVE_SDK|{NATIVE_WORKER}).intersection(files))
+-    if require_native and not native:
+-        raise ValueError("Final MSI requires the verified native C# host and packaged Python worker")
+-    if native:
+-        mandatory=NATIVE_SDK|{NATIVE_WORKER,"components/apple_cast/native_bridge.js",
+-                              "components/apple_cast/web/index.html","components/base_library.zip"}
+-        if not mandatory.issubset(files):
+-            raise ValueError(f"Incomplete native-host payload: {sorted(mandatory-set(files))}")
+-        if not any(re.fullmatch(r"components/python3\d+\.dll",name,re.I) for name in files):
+-            raise ValueError("Packaged Python worker runtime missing")
+-        if any(name.lower().startswith("components/webview/") for name in files):
+-            raise ValueError("Legacy pywebview frontend is not allowed in the native distribution")
+-        for binary in NATIVE_SDK|{"AppleCast.exe",NATIVE_WORKER}:
+-            image=(root/binary).read_bytes()
+-            if len(image)<64 or image[:2]!=b"MZ":
+-                raise ValueError(f"Invalid native-host binary: {binary}")
+-            off=int.from_bytes(image[60:64],"little")
+-            if off+24>len(image) or image[off:off+4]!=b"PE\x00\x00":
+-                raise ValueError(f"Invalid PE header: {binary}")
+-            machine=int.from_bytes(image[off+4:off+6],"little")
+-            optional=off+24
+-            optional_magic=int.from_bytes(image[optional:optional+2],"little")
+-            clr_offset=optional+(112 if optional_magic==0x20b else 96)+14*8
+-            has_clr=(clr_offset+8<=len(image) and
+-                     int.from_bytes(image[clr_offset:clr_offset+4],"little")!=0)
+-            if binary in {"AppleCast.exe",NATIVE_WORKER,"WebView2Loader.dll"} and (
+-                    machine!=0x8664 or optional_magic!=0x20b):
+-                raise ValueError(f"x64 PE32+ required: {binary}")
+-            if binary=="AppleCast.exe" and not has_clr:
+-                raise ValueError("Root AppleCast.exe must be the compiled C# native host")
+-            if binary==NATIVE_WORKER and has_clr:
+-                raise ValueError("AppleCastBackend.exe must be the native PyInstaller worker")
++    if (NATIVE_SDK|{NATIVE_WORKER}).intersection(files):
++        raise ValueError("Stale C# host files in current payload")
++    mandatory={"components/apple_cast/web/index.html","components/base_library.zip","components/apple_cast/AppleCastChrome.dll","components/python315.dll"}
++    if not mandatory.issubset(files):
++        raise ValueError(f"Missing current host files: {mandatory-set(files)}")
++    for name in ("Python.Runtime.dll","Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.WinForms.dll"):
++        if not any(p.endswith("/"+name) for p in files):
++            raise ValueError(f"Missing current runtime {name}")
++    if not any(p.startswith("components/webview/") for p in files):
++        raise ValueError("Current pywebview runtime missing")
++    for name in ("AppleCast.exe","components/apple_cast/AppleCastChrome.dll","components/python315.dll"):
++        binary=(root/name).read_bytes()
++        off=int.from_bytes(binary[60:64],"little")
++        if binary[:2]!=b"MZ" or binary[off:off+4]!=b"PE\x00\x00" or int.from_bytes(binary[off+4:off+6],"little")!=0x8664:
++            raise ValueError(f"Expected x64 PE: {name}")
+     audit_embedded_airdrop(root,files)
+     audit_producer_identifiers(root,files)
+     return files
+--- a/tools/verify_msi.py
++++ b/tools/verify_msi.py
+@@ -110,7 +110,7 @@
+     assert msi.stat().st_size==manifest["msi_bytes"] and digest(msi)==manifest["msi_sha256"],"MSI hash mismatch"
+     verify_tables(msi,manifest)
+     if opts.extract:
+-        parent=Path(__file__).resolve().parents[1]/"cache"/"msi_work"
++        parent=Path(__file__).resolve().parents[2]/"temp"
+         parent.mkdir(exist_ok=True)
+         with tempfile.TemporaryDirectory(prefix="verify-admin-",dir=parent) as work:
+             work=Path(work).resolve()
+--- a/tools/verify_msi_ui.py
++++ b/tools/verify_msi_ui.py
+@@ -1,6 +1,6 @@
+ 
+ import ctypes as C,sys
+-sys.path.insert(0,"C:/Apple/tools")
++
+ import verify_msi as v
+ from localize_msi import LANGS,LANGIDS,SUFFIX
+ p=sys.argv[1]

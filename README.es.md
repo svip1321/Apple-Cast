@@ -6,7 +6,7 @@
 
 Receptor AirPlay de pantalla y audio para Windows, con envío y recepción experimentales y opcionales mediante AirDrop.
 
-> Compilación actual **v2.0.3** (MSI local verificado, aún no publicado); última descarga pública **v2.0.2**; versión histórica v1.0.1 (antes v2026.12.04). [Releases](https://github.com/svip1321/Apple-Cast/releases)
+> Versión actual **v2.0.3**; versiones anteriores v2.0.2 y v1.0.1 (antes v2026.12.04). [v2.0.3 Release](https://github.com/svip1321/Apple-Cast/releases/tag/v2.0.3)
 
 ### v2.0.3 · Ventanas, AirPlay y AirDrop (2026-12-30)
 
@@ -15,7 +15,7 @@ Receptor AirPlay de pantalla y audio para Windows, con envío y recepción exper
 - **AirDrop:** conserva NekoDrop e integra correcciones en descubrimiento continuo, actualización, recuperación BLE/enlace, plazos de envío y recepción, confirmaciones tardías, cancelación y liberación de tareas. Los controladores y servicios opcionales se configuran por separado; el MSI no los instala automáticamente. La compatibilidad depende del hardware.
 - **Instalación y verificación:** siete idiomas con inglés de respaldo, accesos directos de escritorio e Inicio, desinstalación, ruta de instalación y datos de usuario separados. Se verificaron 31 interfaces, cuatro ciclos locales de AirPlay y dos de AirDrop, 67 pruebas de regresión (incluida transferencia bidireccional en bucle local con el motor real) y la extracción exacta de 1.131 archivos. Falta probar audio/vídeo inalámbrico y AirDrop con un iPhone físico en esta versión.
 
-> La documentación de arquitectura y compilación de v2.0.2 que sigue se conserva como referencia de la versión publicada. El MSI y el código actual de v2.0.3 aún no se han publicado.
+> La documentación de v2.0.2 que sigue es una referencia histórica. Consulte [estructura de código](SOURCE.md) y [notas de compilación MSI](packaging/msi-v2.0.3/README.md) para v2.0.3.
 
 **Actualización de instalación 2.0.2:** conserva ventana lógica original 1200×720; DPI solo convierte píxeles físicos, sin deformar el diseño WebView ni la relación de aspecto de vídeo. MSI ofrece primero siete idiomas, preselecciona el predeterminado admitido del sistema o inglés, modificable manualmente. Crea accesos directos en escritorio e Inicio e instala `uninstall.exe` para desinstalación interactiva estándar conservando datos del usuario. Controladores AirDrop independientes; avisos del sistema/UAC y redondeado por Windows.
 
@@ -44,7 +44,7 @@ AirPlay normal solo requiere una LAN accesible entre dispositivos y detección d
 3. Si falta WebView2, use el instalador x64 Evergreen de Microsoft. Si Smart App Control bloquea componentes sin firma, prefiera una edición firmada de confianza o revisión del administrador, sin desactivar la protección general.
 4. AirDrop necesita configuración explícita adicional; no es necesario para AirPlay.
 
-**MSI 2.0.2:** ejecute el instalador correspondiente, seleccione directorio (predeterminado C:\Program Files\Apple Cast), inicio desde menú Inicio y desinstalación desde Configuración. Datos personales, registros y caché WebView2 en %LOCALAPPDATA%\Apple Cast\data. El MSI no instala controladores AirDrop automáticamente; consulte sección 7 y [guía MSI](INSTALL-MSI.md). Un paquete de prueba sin firma no está certificado por Microsoft Store.
+**MSI 2.0.3:** ejecute el instalador correspondiente, seleccione directorio (predeterminado C:\Program Files\Apple Cast), inicio desde menú Inicio y desinstalación desde Configuración. Datos personales, registros y caché WebView2 en %LOCALAPPDATA%\Apple Cast\data. El MSI no instala controladores AirDrop automáticamente; consulte sección 7 y [guía MSI](INSTALL-MSI.md). Un paquete de prueba sin firma no está certificado por Microsoft Store.
 
 ## 4. Conectar paso a paso
 

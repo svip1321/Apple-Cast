@@ -156,6 +156,7 @@ def verify_layout(result):
     required = (
         components / "base_library.zip",
         components / "apple_cast/web/index.html",
+        components / "apple_cast/AppleCastChrome.dll",
         components / "apple_cast/feed/qr.py",
         result / RUNTIME / "bin" / ENGINE,
         result / "data",
@@ -265,8 +266,10 @@ def main():
     if os.name != "nt" or sys.version_info[:2] != (3, 15) or struct.calcsize("P") != 8:
         raise RuntimeError("Use 64-bit CPython 3.15 on Windows.")
     verify_source(ROOT)
+    from native_chrome.build import build as build_chrome
     with tempfile.TemporaryDirectory(prefix=".applecast-build-", dir=ROOT) as temp:
         work = Path(temp)
+        chrome = build_chrome(work / "AppleCastChrome.dll")
         venv = work / "venv"
         run([sys.executable, "-m", "venv", venv])
         python = venv / "Scripts/python.exe"
@@ -286,6 +289,7 @@ def main():
             "--paths", source, "--add-data", f"{source / 'apple_cast/web'}:apple_cast/web",
             "--add-data", f"{source / 'apple_cast/feed/qr.py'}:apple_cast/feed",
             "--add-data", f"{source / 'apple_cast/feed/qr_data.py'}:apple_cast/feed",
+            "--add-binary", f"{chrome}:apple_cast",
             "--collect-all", "webview", "--collect-all", "pythonnet",
             "--collect-all", "clr_loader", "--hidden-import", "clr",
             source / "main.pyw",
@@ -293,6 +297,8 @@ def main():
         result = dist / APP_NAME
         if not (result / f"{APP_NAME}.exe").is_file():
             raise FileNotFoundError(result / f"{APP_NAME}.exe")
+        if chrome.read_bytes() != (result / COMPONENTS / "apple_cast/AppleCastChrome.dll").read_bytes():
+            raise ValueError("Stale native caption DLL")
         copy_runtime(ROOT, result)
         embed_engine_icon(result / RUNTIME / "bin" / ENGINE, ROOT / "uxplay-animated.png", work)
         verify_layout(result)

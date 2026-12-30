@@ -14,6 +14,8 @@ _OFFER_TIMEOUT = 60
 _UPLOAD_IDLE = 45
 _RECEIPT_TIMEOUT = 135  # Large archives can take up to 120 s in the engine.
 _CANCEL_GRACE = 5
+_RECEIVE_SILENCE = 180  # Allow the engine's own 120 s read/disk timeout to finish.
+_RECEIVE_GRACE = 3      # Drain queued progress after a sleep/resume before detaching.
 
 
 def desktop():
@@ -77,6 +79,8 @@ class Transfers:
         self.senders = {}
         self.approved = {}
         self.active = {}
+        self._receiving = {}
+        self.paused = {}
         self.outgoing = None
         self._deadline = 0.0
         self._bytes = 0
@@ -92,7 +96,30 @@ class Transfers:
         self.approved.clear()
         self.completed = None
         self.active.clear()
+        self._receiving.clear()
+        self.paused.clear()
         self.outgoing = None
+
+    def check_receive(self, now):
+        # Only release local busy state. No cancellation, synthetic receipt
+        # or remembered sender. The engine may still finish writing to disk.
+        released = False
+        for key, (folder, deadline, grace) in tuple(self._receiving.items()):
+            if now < deadline:
+                continue
+            if not grace:
+                self._receiving[key] = (folder, now + _RECEIVE_GRACE, True)
+                continue
+            del self._receiving[key]
+            self.approved.pop(key, None)
+            task = self.active.pop(key)
+            # Keep the original directory for a late receipt. Bound history
+            # separately so a silent sender cannot consume a live task slot.
+            if len(self.paused) >= 8:
+                self.paused.pop(next(iter(self.paused)))
+            self.paused[key] = (folder, task)
+            released = True
+        return released
 
     def set_search(self, on):
         # 'looking' is the requested mode. The BLE result is asynchronous and
@@ -236,6 +263,13 @@ class Transfers:
                 return  # Late event for an expired or previously cancelled ID.
         elif self.outgoing and key == self.outgoing["id"]:
             return
+        if kind in ("incoming", "stored", "lost"):
+            if key in self.paused:
+                if kind == "incoming" and len(self.active) >= 8:
+                    return
+                folder, self.active[key] = self.paused.pop(key)
+            if key in self._receiving:
+                folder = self._receiving.pop(key)[0]
         if kind == "stored":
             names = msg.get("names")
             if isinstance(names, list) and names and display(names[0]):
@@ -257,6 +291,10 @@ class Transfers:
             sender = self.senders.pop(key, "")
             self.active[key] = dict(id=key, target=peer.get("target", "incoming:" + key if sender else ""),
                                     out=False, name=peer.get("name", sender), progress=0, state="incoming")
+        if kind == "incoming":
+            # A receiver may cap done at the sender's size estimate; repeated
+            # byte counts still indicate a live transfer.
+            self._receiving[key] = (folder, monotonic() + _RECEIVE_SILENCE, False)
         task = self.active.get(key)
         if task is None:
             return

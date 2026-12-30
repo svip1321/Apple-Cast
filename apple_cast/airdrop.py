@@ -15,6 +15,13 @@ from .drop_transfers import Transfers, desktop, display, identity
 
 _SESSION = Lock()
 _INBOUND_HANDSHAKE_TIMEOUT = 150  # Only until the first incoming event.
+# look(true) keeps the browser and its target IDs. A request may be ignored
+# during the engine's 15 s BLE cooldown or its post-send hold.
+_WAKE_WINDOW = 18.0
+_WAKE_INTERVAL = 2.0
+_FOREGROUND_INTERVAL = 3.0
+_BACKGROUND_INTERVAL = 5.0
+_BEACON_COOLDOWN = 15.0
 _LEGACY_CARD = r"PCI\VEN_14C3&DEV_7961"
 
 
@@ -234,6 +241,10 @@ class Drop:
         self.refresh_after = 0
         self.next_probe = 0.0
         self._scan_barrier = 0.0
+        self._wake_until = 0.0
+        self._renew_after = 0.0
+        self._pulse_after = 0.0
+        self._recovery_after = 0.0
         self.panel_open = False
         self.contact_until = 0.0
         self.destination = destination or desktop()
@@ -260,11 +271,28 @@ class Drop:
             return dict(self.transfers.snapshot(), offer=next(iter(self.pending.values()), None), panelOpen=self.panel_open,
                         inboundContact=monotonic() < self.contact_until, canRefresh=(
                 self.state == "listening" and self.transfers.looking and not self.transfers.needs_rescan
-                and not self._discovery_busy() and monotonic() >= self.refresh_after
+                and not self._discovery_busy() and monotonic() >= max(self.refresh_after, self._scan_barrier)
             ))
 
     def _discovery_busy(self):
         return bool(self.setting or self.pending or self.transfers.senders or self.transfers.active)
+
+    def _prioritize_search(self, now):
+        # Coalesce hints on the existing worker. Keep one retry window even
+        # with other visible peers, until a new target actually resolves.
+        self._wake_until = now + _WAKE_WINDOW
+        self.next_probe = min(self.next_probe, now)
+
+    def _renew_search(self, now, *, manual=False):
+        if not self._try_queue(dict(do="look", on=True)):
+            return False
+        # Automatic checks must not make the manual button blink on/off.
+        if manual:
+            self.refresh_after = now + 1
+        self._renew_after = now + 1
+        interval = _FOREGROUND_INTERVAL if self.panel_open else _BACKGROUND_INTERVAL
+        self.next_probe = now + (_WAKE_INTERVAL if now < self._wake_until else interval)
+        return True
 
     def refresh_search(self):
         # Preserve the mDNS browser, pending replies and validated target IDs.
@@ -273,25 +301,32 @@ class Drop:
             now = monotonic()
             if (self.state != "listening" or not self.transfers.looking
                     or self.cancel.is_set() or self._discovery_busy() or self.transfers.needs_rescan
-                    or now < self.refresh_after or self.commands.qsize() > 12):
+                    or now < max(self.refresh_after, self._scan_barrier) or self.commands.qsize() > 12):
                 return False
             # A lost search acknowledgement or failed publisher needs a
             # fresh worker. A healthy empty list may still be resolving.
             if not self.transfers.peers and self.transfers.search_status() in (
                     "unconfirmed", "unavailable", "radio_unavailable"):
-                if not self.send(dict(do="look", on=False)):
-                    return False
-                self.transfers.set_search(True)
-            self.refresh_after = now + 1
-            return self.send(dict(do="look", on=True))
+                return self._restart_search(now)
+            self._prioritize_search(now)
+            return self._renew_search(now, manual=True)
 
     def _search(self, on):
         # Called under self.lock. The worker is the only writer to the engine.
         if not self.send(dict(do="look", on=on)):
             return False
         self.transfers.set_search(on)
-        self.next_probe = monotonic() + 5
-        self.refresh_after = monotonic() + 1 if on else 0
+        now = monotonic()
+        self._renew_after = self._pulse_after = self._wake_until = 0.0
+        self.next_probe = now + (_FOREGROUND_INTERVAL if self.panel_open else _BACKGROUND_INTERVAL)
+        self.refresh_after = now + 1 if on else 0
+        return True
+
+    def _restart_search(self, now):
+        if not self._search(False) or not self._search(True):
+            return False
+        self._scan_barrier = now + 5
+        self._recovery_after = now + 25
         return True
 
     def _maintain_search(self, now):
@@ -311,33 +346,36 @@ class Drop:
                 self.transfers.senders.pop(key, None)
                 self.transfers.approved.pop(key, None)
             self.transfers.check_send(now, self._try_queue)
+            if self.transfers.check_receive(now):
+                self._prioritize_search(now)
             # Keep the same browser alive while receiving, including between offers.
             if self._discovery_busy() or self.commands.qsize() > 12:
                 return
             if self.transfers.needs_rescan:
-                if self._search(False) and self._search(True):
-                    self._scan_barrier = now + 5
+                self._restart_search(now)
             elif not self.transfers.looking:
                 self._search(True)
-            elif now >= max(self.next_probe, self.refresh_after, self._scan_barrier):
+            elif now >= max(self.next_probe, self.refresh_after, self._renew_after, self._scan_barrier):
                 # Renew the existing browser without invalidating known targets.
-                self.next_probe = now + (5 if self.panel_open else 12)
-                status = self.transfers.search_status()
+                urgent = now < self._wake_until
+                self.next_probe = now + (_FOREGROUND_INTERVAL if self.panel_open else _BACKGROUND_INTERVAL)
                 # Peer visibility can mask BLE failure in the UI status.
                 beacon = self.transfers.beacon
                 age = monotonic() - self.transfers.search_since
                 stalled = (beacon == "unavailable" or (beacon == "starting" and age >= 22)
                            or (beacon == "waiting" and age >= 25))
-                if stalled and self.transfers.peers:
-                    # Re-pulse without invalidating a selectable peer.
-                    self.send(dict(do="look", on=True))
-                    self.next_probe = now + 25
-                elif stalled:
-                    if self.send(dict(do="look", on=False)):
-                        self._search(True)
-                        self.next_probe = now + 25
-                elif status in ("ready", "empty", "unwilling") and not self.transfers.peers:
-                    self.send(dict(do="look", on=True))
+                if stalled:
+                    if now >= self._recovery_after:
+                        if self.transfers.peers:
+                            self._renew_search(now)
+                            self._recovery_after = now + 25
+                        else:
+                            self._restart_search(now)
+                elif beacon == "ready" and (urgent or not self.transfers.peers):
+                    if now < self._pulse_after:
+                        self.next_probe = self._pulse_after
+                    else:
+                        self._renew_search(now)
 
     def look(self, on):
         with self.lock:
@@ -349,12 +387,13 @@ class Drop:
                 if not self.transfers.looking:
                     if not self._search(True):
                         return False
-                elif (not self.transfers.needs_rescan and monotonic() >= self.refresh_after
-                      and not self._discovery_busy()):
-                    # A foreground request allows the engine to re-pulse BLE.
-                    self.refresh_after = monotonic() + 1
-                    if not self.send(dict(do="look", on=True)):
-                        return False
+                else:
+                    now = monotonic()
+                    self._prioritize_search(now)
+                    if (not self.transfers.needs_rescan and not self._discovery_busy()
+                            and now >= max(self.refresh_after, self._renew_after, self._scan_barrier, self._pulse_after)):
+                        if not self._renew_search(now):
+                            return False
             self.panel_open = on
             return True
 
@@ -419,7 +458,7 @@ class Drop:
         return False
 
     def _offer(self, key, msg):
-        if key in self.offer_deadlines or key in self.transfers.active:
+        if key in self.offer_deadlines or key in self.transfers.active or key in self.transfers.paused:
             return
         files = msg.get("files")
         links = msg.get("links", 0)
@@ -455,6 +494,7 @@ class Drop:
     def _clear_link(self):
         # Called under self.lock. Retain saved-file receipts, never pending consent.
         self._scan_barrier = self.contact_until = 0.0
+        self._wake_until = self._renew_after = self._pulse_after = self._recovery_after = 0.0
         self.panel_open = False
         self.pending.clear()
         self.offer_deadlines.clear()
@@ -487,6 +527,7 @@ class Drop:
                 self._rebinding = True
                 self._retired.extend(self.offer_deadlines)
                 self._retired.extend(self.transfers.active)
+                self._retired.extend(self.transfers.paused)
                 # The engine keeps its requested search across rebinds. Stop it
                 # before clearing our cache so the next look replays fresh peers.
                 # Discard stale peer commands even when the queue was full.
@@ -522,7 +563,12 @@ class Drop:
                 if kind == "looking" and isinstance(msg.get("on"), bool):
                     self._scan_barrier = 0.0
                 if not self.transfers.needs_rescan and monotonic() >= self._scan_barrier:
+                    before = len(self.transfers.peers)
                     self.transfers.discovery_event(msg)
+                    if len(self.transfers.peers) < before:
+                        self._prioritize_search(monotonic())
+                    elif len(self.transfers.peers) > before:
+                        self._wake_until = 0.0
             elif isinstance(key, str) and 0 < len(key) <= 128:
                 # A queued progress notification can outlive a link or a
                 # terminal event. Never let it recreate a busy transfer.
@@ -546,17 +592,23 @@ class Drop:
                         self.offer_deadlines.pop(key, None)
 
     def _contact_hint(self, tail, chunk, now):
-        # The engine emits no JSON for an inbound connection until /Ask. Subscribe
-        # to discovery early enough to catch /Discover when the panel is idle.
-        # This is only a wake hint. Never extract an address, trust a sender,
-        # or build a target from a log line. Keep just a possible split marker.
+        # Diagnostic markers are optional scheduling hints only. Never turn a
+        # connection into a target or retain addresses from the log.
         marker = b" INFO connection from ["
+        pulse = b"Bluetooth beacon re-pulsed ("
         data = tail + chunk
-        if marker in data:
+        contact = data.find(marker, max(0, len(tail) - len(marker) + 1)) >= 0
+        pulsed = pulse in data
+        if contact or pulsed:
             with self.lock:
                 if self.state == "listening":
-                    self.contact_until = now + 20
-        return data[-(len(marker) - 1):]
+                    if pulsed:
+                        self._pulse_after = now + _BEACON_COOLDOWN
+                        self._wake_until = 0.0
+                    if contact:
+                        self.contact_until = now + 20
+                        self._prioritize_search(now)
+        return data[-(max(len(marker), len(pulse)) - 1):]
 
     def _listen(self, radio, child):
         messages = Messages()

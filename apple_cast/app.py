@@ -1,6 +1,7 @@
 import _winapi
 import ctypes
 import json
+import logging
 import os
 from ctypes import wintypes
 import sys
@@ -12,7 +13,17 @@ from .feed_guard import reference_files
 from .receiver import Receiver
 
 
+def _frame_entry(chrome, build):
+    # Older DLLs and Windows 10 retain their original frame.
+    if build >= 22000:
+        return getattr(chrome, "AttachAppleCastFrame11", chrome.AttachAppleCastFrame)
+    return chrome.AttachAppleCastFrame
+
+
 def run(instance_notice):
+    # Establish per-monitor scaling before WinForms creates any HWND.
+    if sys.getwindowsversion().build >= 15063:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     reference_files()
     try:
         import webview
@@ -51,16 +62,54 @@ def run(instance_notice):
     window = webview.create_window(
         "苹果投屏", page.as_uri(), js_api=receiver,
         width=1200, height=720, min_size=(460, 560), background_color="#f2f5f0",
-        text_select=True,
+        text_select=True, frameless=True, easy_drag=False,
     )
+    # Keep the native module loaded until the form and its subclasses are gone.
+    # A missing runtime must not strand the user in an unmovable window.
+    try:
+        chrome = ctypes.WinDLL(str(Path(__file__).with_name("AppleCastChrome.dll")))
+        attach_frame = _frame_entry(chrome, sys.getwindowsversion().build)
+        attach_frame.argtypes = (wintypes.HWND, wintypes.HWND)
+        attach_frame.restype = wintypes.BOOL
+        chrome.SetAppleCastTheme.argtypes = (wintypes.HWND, wintypes.BOOL)
+        chrome.SetAppleCastTheme.restype = None
+    except (OSError, AttributeError):
+        logging.getLogger(__name__).exception("AppleCastChrome unavailable")
+        chrome = None
+
+    def install_frame():
+        from System.Drawing import Point, Size
+        from System.Windows.Forms import FormBorderStyle, FormStartPosition, Screen
+
+        form = window.native
+        # pywebview preserves the former client area when changing border styles.
+        handle = form.Handle.ToInt64()
+        dpi = ctypes.windll.user32.GetDpiForWindow(wintypes.HWND(handle)) or 96
+        area = Screen.FromHandle(form.Handle).WorkingArea
+        form.StartPosition = FormStartPosition.Manual
+        form.Size = Size(min(area.Width, round(window.initial_width * dpi / 96)),
+                         min(area.Height, round(window.initial_height * dpi / 96)))
+        form.Location = Point(area.Left + max(0, (area.Width - form.Width) // 2),
+                              area.Top + max(0, (area.Height - form.Height) // 2))
+        if not chrome or not attach_frame(handle, form.webview.Handle.ToInt64()):
+            form.FormBorderStyle = FormBorderStyle.Sizable
+            logging.getLogger(__name__).warning("DirectComposition unavailable, keeping the system frame")
+
+    # This event runs synchronously on the STA before the first visible frame.
+    window.events.before_show += install_frame
     allow_close = Event()
     exit_prompt_pending = Event()
     stop_listener = Event()
     previous_topmost = None
 
     def confirm_app_exit():
+        if allow_close.is_set():
+            return
         allow_close.set()
-        window.destroy()
+        try:
+            window.native.Invoke(Action(window.native.Hide))
+        finally:
+            window.destroy()
 
     def show_exit_notice():
         if allow_close.is_set():
@@ -157,8 +206,8 @@ def run(instance_notice):
         if type(dark) is not bool:
             return
         dark_theme = dark
-        if sys.getwindowsversion().build >= 22000 and window.native is not None:
-            window.native.Invoke(Action(apply_titlebar_theme))
+        if window.native is not None and not window.native.IsDisposed:
+            window.native.Invoke(Action(apply_window_theme))
 
     def pick_airdrop_folder():
         selected = window.create_file_dialog(webview.FileDialog.FOLDER)
@@ -204,15 +253,20 @@ def run(instance_notice):
     window.events.closing += show_exit_notice
     listener = Thread(target=listen_for_instances, daemon=True)
 
-    def apply_titlebar_theme():
+    def apply_window_theme():
         handle = wintypes.HWND(window.native.Handle.ToInt64())
+        if chrome:
+            chrome.SetAppleCastTheme(handle, dark_theme)
+        if sys.getwindowsversion().build < 22000:
+            return
         set_attribute = ctypes.windll.dwmapi.DwmSetWindowAttribute
         set_attribute.argtypes = (wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD)
         set_attribute.restype = ctypes.c_long
         # DWM expects COLORREF values (0x00BBGGRR).
         caption = 0x000000 if dark_theme else 0xF0F5F2
         text = 0xEFF5ED if dark_theme else 0x202818
-        for attribute, color in ((20, int(dark_theme)), (33, 2), (35, caption), (36, text)):
+        # The native frame owns the corner policy across theme changes.
+        for attribute, color in ((20, int(dark_theme)), (35, caption), (36, text)):
             value = wintypes.DWORD(color)
             set_attribute(handle, attribute, ctypes.byref(value), ctypes.sizeof(value))
 
@@ -240,8 +294,7 @@ def run(instance_notice):
 
     def bind_clipboard():
         window.native.Invoke(Action(capture_initial_window_height))
-        if sys.getwindowsversion().build >= 22000:
-            window.native.Invoke(Action(apply_titlebar_theme))
+        window.native.Invoke(Action(apply_window_theme))
         receiver._copy_text = lambda text: window.native.Invoke(Action(lambda: Clipboard.SetText(text)))
 
     window.events.shown += bind_clipboard

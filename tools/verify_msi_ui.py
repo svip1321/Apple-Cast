@@ -1,7 +1,6 @@
 
 import ctypes as C,sys
-from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent))
+sys.path.insert(0,"C:/Apple/tools")
 import verify_msi as v
 from localize_msi import LANGS,LANGIDS,SUFFIX
 p=sys.argv[1]

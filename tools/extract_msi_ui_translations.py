@@ -1,20 +1,15 @@
 
 from pathlib import Path
 import sys,os,tempfile,subprocess,concurrent.futures,xml.etree.ElementTree as ET,json
-import argparse
-sys.path.insert(0,str(Path(__file__).resolve().parent))
+sys.path.insert(0,"C:/Apple/tools")
 import build_msi as b
 import verify_msi as v
 import ctypes as C
-parser=argparse.ArgumentParser()
-parser.add_argument("--wix-bin",required=True,type=Path)
-parser.add_argument("--payload",required=True,type=Path,help="Audited clean folder distribution")
-parser.add_argument("--work",required=True,type=Path)
-args=parser.parse_args()
-out=args.work.resolve()
-out.mkdir(parents=True,exist_ok=False)
-wix=args.wix_bin.resolve(strict=True)
-fixture=args.payload.resolve(strict=True)
+base=Path("C:/Apple/cache/msi_work")
+out=base/"ui-localizations"
+out.mkdir(exist_ok=True)
+wix=base/"wix-nuget/tools"
+fixture=base/"synthetic-fixture"
 cultures={"en":("en-us",1252),"zh":("zh-cn",936),"de":("de-de",1252),"es":("es-es",1252),"fr":("fr-fr",1252),"ja":("ja-jp",932),"ko":("ko-kr",949)}
 tables=("Dialog","Control","ControlEvent","ControlCondition","EventMapping","RadioButton")
 def build(item):

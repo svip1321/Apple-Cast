@@ -6,7 +6,7 @@
 
 Windows용 AirPlay 화면 미러링 및 오디오 수신 앱입니다. 선택적으로 실험적 양방향 AirDrop 파일 전송을 사용할 수 있습니다.
 
-> 현재 빌드 **v2.0.3**(로컬 MSI 검증 완료, 아직 공개하지 않음), 최신 공개 다운로드 **v2.0.2**, 이전 버전 v1.0.1(이전 태그 v2026.12.04). [Releases](https://github.com/svip1321/Apple-Cast/releases)
+> 현재 정식 버전 **v2.0.3**, 이전 버전 v2.0.2 및 v1.0.1(이전 태그 v2026.12.04). [v2.0.3 Release](https://github.com/svip1321/Apple-Cast/releases/tag/v2.0.3)
 
 ### v2.0.3 · 창, AirPlay 및 AirDrop 업데이트 (2026-12-30)
 
@@ -15,7 +15,7 @@ Windows용 AirPlay 화면 미러링 및 오디오 수신 앱입니다. 선택적
 - **AirDrop:** NekoDrop 엔진을 유지하고 지속 검색, 새로 고침, BLE/연결 복구, 송수신 시간 제한, 늦은 수신 확인, 취소 및 작업 정리 로직을 수정했습니다. 선택적 드라이버와 서비스는 별도 구성하며 MSI가 자동 설치하지 않습니다. 호환성은 하드웨어에 따라 다릅니다.
 - **설치 및 검증:** 7개 언어(미지원 시 영어), 바탕 화면/시작 메뉴 바로가기, 제거, 설치 경로 및 사용자 데이터 분리를 유지합니다. 인터페이스 31개, AirPlay 4회 및 AirDrop 2회 로컬 서비스 시작/종료, 실제 엔진 양방향 루프백 전송을 포함한 67개 회귀 테스트, 설치 파일 1,131개 추출 일치 검증을 통과했습니다. 이번 빌드의 실제 iPhone 무선 영상/음성 및 양방향 AirDrop은 아직 검증하지 않았습니다.
 
-> 아래 v2.0.2 아키텍처와 빌드 문서는 공개 버전의 참고 자료입니다. v2.0.3 MSI와 현재 소스는 아직 공개되지 않았습니다.
+> 아래 v2.0.2 설명은 이전 버전의 참고 자료입니다. 현재 소스 및 MSI 빌드는 [SOURCE.md](SOURCE.md) 및 [빌드 안내](packaging/msi-v2.0.3/README.md)를 참조하세요.
 
 **2.0.2 설치 업데이트:** 원래 논리 창 크기 1200×720 유지, DPI는 물리 픽셀 변환에만 적용하고 WebView 레이아웃과 영상 비율은 변경하지 않음. MSI 첫 화면의 7개 언어 중 지원되는 시스템 기본 언어 자동 선택, 미지원은 영어, 수동 변경 가능. 바탕화면/시작 메뉴 바로가기와 표준 Windows Installer 대화형 제거를 호출하는 `uninstall.exe` 생성, 개인 데이터 유지. AirDrop 드라이버 별도 관리, 시스템 알림/UAC/창 모서리는 Windows 제어.
 
@@ -44,7 +44,7 @@ Windows 10/11 x64, .NET Framework 4.8, [Microsoft Edge WebView2 Runtime](https:/
 3. WebView2가 없으면 Microsoft x64 Evergreen Runtime 설치. Windows 11 Smart App Control이 서명되지 않은 구성 요소를 차단하면 전역 보안을 끄기보다 신뢰되는 서명본 확보 또는 관리자 검토를 권장.
 4. 일반 AirPlay는 바로 사용하며 AirDrop은 선택적 별도 설정 필요.
 
-**MSI 2.0.2:** 해당 MSI를 실행하고 설치 경로(기본 C:\Program Files\Apple Cast)를 선택, 시작 메뉴 실행 및 Windows 설정에서 제거. 개인 설정·로그·WebView2 캐시는 %LOCALAPPDATA%\Apple Cast\data에 보관. MSI에서 AirDrop 드라이버를 자동 설치하지 않음. 7절과 [MSI 설치 안내](INSTALL-MSI.md) 참고. 서명 없는 테스트 패키지는 Store 인증본이 아닙니다.
+**MSI 2.0.3:** 해당 MSI를 실행하고 설치 경로(기본 C:\Program Files\Apple Cast)를 선택, 시작 메뉴 실행 및 Windows 설정에서 제거. 개인 설정·로그·WebView2 캐시는 %LOCALAPPDATA%\Apple Cast\data에 보관. MSI에서 AirDrop 드라이버를 자동 설치하지 않음. 7절과 [MSI 설치 안내](INSTALL-MSI.md) 참고. 서명 없는 테스트 패키지는 Store 인증본이 아닙니다.
 
 ## 4. 기기 연결 방법
 

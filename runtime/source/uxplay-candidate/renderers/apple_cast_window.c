@@ -41,10 +41,19 @@ static gint pending_resume;
 static HWND host;
 enum VideoControl { CONTROL_CLOSE, CONTROL_MINIMIZE, CONTROL_FULLSCREEN, CONTROL_PIN, CONTROL_COUNT };
 static HWND controls[CONTROL_COUNT];
+/* Keep the legacy buttons only as a fallback when the compositor is unavailable. */
+BOOL apple_capsule_create(HWND hwnd, UINT fullscreen_message, UINT pin_message);
+void apple_capsule_layout(HWND hwnd, BOOL fullscreen, BOOL pinned, BOOL iphone);
+void apple_capsule_pointer(HWND source, BOOL leaving);
+void apple_capsule_tap(void);
+void apple_capsule_hide(void);
+void apple_capsule_destroy(void);
+static gboolean capsule;
 static gboolean was_minimized;
 static gboolean layout_pending;
 
 static void hide_controls(void) {
+    if (capsule) { apple_capsule_hide(); return; }
     for (int i = 0; i < CONTROL_COUNT; i++) ShowWindow(controls[i], SW_HIDE);
 }
 static HWND fullscreen_background;
@@ -66,6 +75,14 @@ static gboolean reduce_motion;
 static gboolean stop_after_close;
 static gboolean paused;
 static gint service_stop_requested, close_animation_done;
+static void sync_capsule(void) {
+    if (!capsule || stop_after_close || phase != ANIM_NONE || !IsWindowVisible(host) || IsIconic(host)) return;
+    apple_capsule_layout(host, fullscreen, pinned, iphone_corners);
+}
+static void reveal_controls(void) {
+    if (capsule) apple_capsule_tap();
+    else controls_reveal_until = GetTickCount64() + 2200;
+}
 /* Premultiplied coverage keeps the circle and its symbol smooth over any video. */
 static DWORD control_pixel(int x, int y, int diameter, gboolean hovered, enum VideoControl control) {
     unsigned count = 0, white = 0;
@@ -223,6 +240,7 @@ static void set_video_rect(HWND hwnd, int x, int y, int w, int h) {
     if (IsWindowVisible(hwnd)) flags |= SWP_NOZORDER;
     SetWindowPos(hwnd, HWND_TOP, x, y, w, h, flags);
     update_drag_surface(x, y, w, h);
+    sync_capsule();
     /* The streaming thread uses the newest dimensions once per incoming frame.
      * A drag updates the viewport without waiting for mouse release. */
     // Opening animates opacity only. Publish the actual target size immediately.
@@ -289,7 +307,11 @@ static LRESULT CALLBACK drag_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM
             if (drag_action) SetCapture(hwnd);
         }
         return 0;
+    case WM_MOUSELEAVE:
+        if (capsule) apple_capsule_pointer(hwnd, TRUE);
+        break;
     case WM_MOUSEMOVE:
+        if (capsule && !drag_action) apple_capsule_pointer(hwnd, FALSE);
         if (drag_action && GetCapture() == hwnd && GetCursorPos(&cursor)) {
             LONG dx = cursor.x - drag_origin.x, dy = cursor.y - drag_origin.y;
             if (!drag_started) {
@@ -307,12 +329,13 @@ static LRESULT CALLBACK drag_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM
             } else {
                 set_video_rect(host, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
             }
-            update_controls(host, cursor, WindowFromPoint(cursor));
+            if (!capsule) update_controls(host, cursor, WindowFromPoint(cursor));
+            else if (drag_action == DRAG_MOVE) sync_capsule();
         }
         return 0;
     case WM_LBUTTONUP:
         if (drag_action && !drag_started && GetCapture() == hwnd)
-            controls_reveal_until = GetTickCount64() + 2200;
+            reveal_controls();
         if (GetCapture() == hwnd) ReleaseCapture();
         drag_action = DRAG_NONE;
         return 0;
@@ -340,6 +363,7 @@ static void show_rect(HWND hwnd, RECT rect) {
 }
 
 static void finish_hide(HWND hwnd) {
+    if (capsule) KillTimer(hwnd, 1);
     fullscreen = FALSE;
     was_minimized = layout_pending = FALSE;
     paused = FALSE;
@@ -358,6 +382,7 @@ static void begin_fade(enum Animation next) {
     hide_controls();
     ShowWindow(drag_surface, SW_HIDE);
     phase = next;
+    if (capsule) SetTimer(host, 1, 16, NULL);
     animation_start = GetTickCount64();
 }
 
@@ -367,6 +392,7 @@ static void animation_frame(HWND hwnd) {
     double eased = t * t * (3 - 2 * t);
     apple_cast_composition_opacity((float) (phase == ANIM_OPEN ? eased : 1 - eased));
     if (t < 1.0) return;
+    if (capsule) KillTimer(hwnd, 1);
     if (phase == ANIM_CLOSE) {
         finish_hide(hwnd);
     } else {
@@ -374,6 +400,7 @@ static void animation_frame(HWND hwnd) {
         RECT rect;
         if (GetWindowRect(hwnd, &rect))
             update_drag_surface(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+        sync_capsule();
     }
 }
 static void layout_fullscreen(HWND hwnd) {
@@ -431,7 +458,7 @@ static void toggle_fullscreen(HWND hwnd) {
         ShowWindow(fullscreen_background, SW_HIDE);
         show_rect(hwnd, windowed_bounds_for_source());
     }
-    SetWindowTextW(controls[CONTROL_FULLSCREEN], fullscreen ? L"Exit fullscreen" : L"Fullscreen");
+    if (!capsule) SetWindowTextW(controls[CONTROL_FULLSCREEN], fullscreen ? L"Exit fullscreen" : L"Fullscreen");
 }
 
 
@@ -574,6 +601,10 @@ static void update_controls(HWND hwnd, POINT cursor, HWND under_cursor) {
 
 static LRESULT CALLBACK video_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
     switch (message) {
+    case WM_MOUSEMOVE:
+    case WM_MOUSELEAVE:
+        if (capsule && hwnd == host) apple_capsule_pointer(hwnd, message == WM_MOUSELEAVE);
+        break;
     case WM_KEYDOWN:
         if (hwnd == host && wparam == VK_ESCAPE && fullscreen && !stop_after_close) {
             toggle_fullscreen(hwnd);
@@ -582,7 +613,7 @@ static LRESULT CALLBACK video_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
         break;
     case WM_LBUTTONUP:
         if (hwnd == host && fullscreen && !stop_after_close)
-            controls_reveal_until = GetTickCount64() + 2200;
+            reveal_controls();
         return 0;
     case APP_VIDEO_TOGGLE_TOPMOST: {
         if (hwnd != host || stop_after_close || IsIconic(hwnd)) return 0;
@@ -591,7 +622,8 @@ static LRESULT CALLBACK video_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
                          0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE)) {
             pinned = (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
             if (fullscreen) layout_fullscreen(hwnd);
-            SetWindowTextW(controls[CONTROL_PIN], pinned ? L"Disable always on top" : L"Enable always on top");
+            if (capsule) sync_capsule();
+            else SetWindowTextW(controls[CONTROL_PIN], pinned ? L"Disable always on top" : L"Enable always on top");
         }
         return 0;
     }
@@ -612,6 +644,7 @@ static LRESULT CALLBACK video_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
             ShowWindow(drag_surface, SW_HIDE);
             ShowWindow(fullscreen_background, SW_HIDE);
             hide_controls();
+            if (capsule && phase == ANIM_NONE) KillTimer(hwnd, 1);
         } else if (hwnd == host && was_minimized && wparam == SIZE_RESTORED) {
             was_minimized = FALSE;
             if (!stop_after_close && (layout_pending || fullscreen)) {
@@ -627,6 +660,7 @@ static LRESULT CALLBACK video_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
                 RECT bounds;
                 if (GetWindowRect(hwnd, &bounds))
                     update_drag_surface(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
+                sync_capsule();
             }
         }
         break;
@@ -643,6 +677,7 @@ static LRESULT CALLBACK video_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
             if (composition_video) apple_cast_composition_resize(w, h);
             else if (!fullscreen || corner_mode == CORNERS_AUTO) apply_corner_region(hwnd, w, h);
             update_drag_surface(bounds.left, bounds.top, w, h);
+            sync_capsule();
         }
         return 0;
     }
@@ -688,7 +723,7 @@ static LRESULT CALLBACK video_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
     case WM_TIMER: {
         if (phase != ANIM_NONE) {
             animation_frame(hwnd);
-        } else {
+        } else if (!capsule) {
             POINT cursor;
             if (GetCursorPos(&cursor)) update_controls(hwnd, cursor, WindowFromPoint(cursor));
         }
@@ -697,6 +732,7 @@ static LRESULT CALLBACK video_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
     case WM_CLOSE:
         if (!stop_after_close) {
             stop_after_close = TRUE;
+            if (capsule) KillTimer(hwnd, 1);
             phase = ANIM_NONE;
             hide_controls();
             ShowWindow(drag_surface, SW_HIDE);
@@ -755,8 +791,9 @@ static gpointer window_thread(gpointer ready) {
         if (drag_surface) SetLayeredWindowAttributes(drag_surface, 0, 1, LWA_ALPHA);
         fullscreen_background = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, video_class.lpszClassName,
             L"", WS_POPUP, 0, 0, 1, 1, NULL, NULL, instance, NULL);
+        capsule = apple_capsule_create(host, APP_VIDEO_FULLSCREEN, APP_VIDEO_TOGGLE_TOPMOST);
         const wchar_t *labels[CONTROL_COUNT] = { L"Close mirroring", L"Minimize", L"Fullscreen", L"Enable always on top" };
-        for (int i = 0; i < CONTROL_COUNT; i++) {
+        for (int i = 0; !capsule && i < CONTROL_COUNT; i++) {
             controls[i] = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED,
                 control_class.lpszClassName, labels[i], WS_POPUP, 0, 0, CLOSE_SIZE, CLOSE_SIZE,
                 host, NULL, instance, NULL);
@@ -764,7 +801,7 @@ static gpointer window_thread(gpointer ready) {
 
     }
     if (host) {
-        SetTimer(host, 1, 16, NULL);
+        if (!capsule) SetTimer(host, 1, 16, NULL);
         g_print("Apple Cast window handle: %" G_GUINTPTR_FORMAT "\n", (guintptr) host);
     }
     SetEvent((HANDLE) ready);
@@ -774,6 +811,7 @@ static gpointer window_thread(gpointer ready) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    if (capsule) apple_capsule_destroy();
     return NULL;
 }
 

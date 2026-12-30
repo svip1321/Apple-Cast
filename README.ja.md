@@ -6,7 +6,7 @@
 
 Windows 向けの AirPlay 画面ミラーリング・オーディオ受信アプリ。オプションで実験的な双方向 AirDrop ファイル転送を利用できます。
 
-> 現在のビルド **v2.0.3**（ローカル MSI の検証済み、未公開）、最新の公開版 **v2.0.2**、旧版 v1.0.1（旧タグ v2026.12.04）。 [Releases](https://github.com/svip1321/Apple-Cast/releases)
+> 現在の正式版 **v2.0.3**、旧版 v2.0.2 および v1.0.1（旧タグ v2026.12.04）。 [v2.0.3 Release](https://github.com/svip1321/Apple-Cast/releases/tag/v2.0.3)
 
 ### v2.0.3 · ウィンドウ、AirPlay、AirDrop の更新（2026-12-30）
 
@@ -15,7 +15,7 @@ Windows 向けの AirPlay 画面ミラーリング・オーディオ受信アプ
 - **AirDrop：** NekoDrop エンジンを維持し、継続的な検出、更新、BLE/リンク復旧、送受信タイムアウト、遅延した受信確認、キャンセル、タスク解放の関連ロジックを修正。オプションのドライバーとサービスは別途設定し、MSI で自動導入しない。ハードウェアによって互換性は異なる。
 - **インストールと検証：** 7 言語（未対応時は英語）、デスクトップ/スタートメニュー、アンインストール、インストール先、ユーザーデータの分離を維持。31 インターフェース、AirPlay 4 回・AirDrop 2 回のローカルサービス起動/停止、実エンジンによる双方向ループバック転送を含む 67 件の回帰テスト、1,131 ファイルの展開後の一致確認に合格。今回の iPhone 実機による無線映像・音声や双方向 AirDrop は未検証。
 
-> 以下の v2.0.2 アーキテクチャとビルド手順は公開版の参考情報。v2.0.3 の MSI および現行ソースはまだ公開されていません。
+> 以下の v2.0.2 の説明は履歴として保持。現在のソース構成と MSI ビルドについては [SOURCE.md](SOURCE.md) および [ビルドノート](packaging/msi-v2.0.3/README.md) を参照。
 
 **2.0.2 インストール更新：** 元の論理ウィンドウ 1200×720 を保持、DPI は物理ピクセル換算のみで WebView レイアウトや映像比率を変えません。MSI 初画面で7言語を選択、対応するシステム既定言語、それ以外は英語を初期選択し手動変更可能。デスクトップ/スタートメニューのショートカットと、標準 Windows Installer 対話型削除を呼び出す `uninstall.exe` を作成しユーザーデータを保持。AirDrop ドライバーは別管理、システム通知/UAC/角丸は Windows に依存します。
 
@@ -44,7 +44,7 @@ Windows 10/11 x64、.NET Framework 4.8、[Microsoft Edge WebView2 Runtime](https
 3. WebView2 が不足している場合は Microsoft の x64 Evergreen Runtime をインストール。Windows 11 の Smart App Control によりブロックされた場合、セキュリティ機能を全体で無効にするのではなく、信頼できる署名済み版または管理者による確認を推奨します。
 4. 通常の AirPlay はそのまま利用できます。AirDrop は別途任意の設定が必要です。
 
-**MSI 2.0.2：** 対応する MSI を起動し、既定の C:\Program Files\Apple Cast または任意のインストール先を選択、スタートメニューから起動し Windows 設定から削除。設定・ログ・WebView2 キャッシュは %LOCALAPPDATA%\Apple Cast\data。AirDrop ドライバーは自動インストールされません。第7節と [MSI のインストール手順](INSTALL-MSI.md) を参照。未署名のテスト版は Store 認証済みではありません。
+**MSI 2.0.3：** 対応する MSI を起動し、既定の C:\Program Files\Apple Cast または任意のインストール先を選択、スタートメニューから起動し Windows 設定から削除。設定・ログ・WebView2 キャッシュは %LOCALAPPDATA%\Apple Cast\data。AirDrop ドライバーは自動インストールされません。第7節と [MSI のインストール手順](INSTALL-MSI.md) を参照。未署名のテスト版は Store 認証済みではありません。
 
 ## 4. 接続手順
 

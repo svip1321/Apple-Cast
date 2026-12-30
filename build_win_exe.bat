@@ -1,7 +1,17 @@
 @echo off
 setlocal DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
-echo Building and verifying the current Apple Cast source and AirDrop package...
+echo Checking AirDrop discovery and rebuilding the Windows 10 and Windows 11 window controls...
+if exist "tests\test_airdrop_discovery.py" (
+    py -3.15 -B -m unittest discover -s tests -p "test_airdrop_discovery.py" -q
+    if errorlevel 1 (
+        echo AirDrop discovery checks failed. Existing builds are unchanged.
+        popd
+        pause
+        exit /b 1
+    )
+)
+echo Building and verifying the current Apple Cast source, native window controls and AirDrop package...
 py -3.15 -B "%~dp0build_win_exe.py"
 set "BUILD_RESULT=%ERRORLEVEL%"
 if not "%BUILD_RESULT%"=="0" echo Build failed. See the error above.
