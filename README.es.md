@@ -6,7 +6,16 @@
 
 Receptor AirPlay de pantalla y audio para Windows, con envío y recepción experimentales y opcionales mediante AirDrop.
 
-> Historial: v1.0.1 (antes v2026.12.04); versión actual **v2.0.2**. Instalador y novedades: [Releases](https://github.com/svip1321/Apple-Cast/releases).
+> Compilación actual **v2.0.3** (MSI local verificado, aún no publicado); última descarga pública **v2.0.2**; versión histórica v1.0.1 (antes v2026.12.04). [Releases](https://github.com/svip1321/Apple-Cast/releases)
+
+### v2.0.3 · Ventanas, AirPlay y AirDrop (2026-12-30)
+
+- **Ventana:** se empaqueta el `main.pyw` actual con Python, pywebview (WebView2) y el componente nativo C++, manteniendo HTML/CSS/JS. Los controles personalizados superiores derechos de cierre, minimización y maximización/restauración con respuesta al puntero reemplazan la barra de título. Se mantienen arrastre, tamaño, temas y DPI alto; Windows 10 utiliza la ruta compatible.
+- **AirPlay:** incorpora el motor UxPlay/GStreamer actual y los controles nativos actualizados de la ventana de proyección. Se conservan decodificación CPU/GPU, 1080p/1440p/2160p, H.264/H.265, WASAPI y audio sin pérdida. Se comprobaron inicio/parada, respuesta RTSP local, enumeración de dispositivos y cierre de procesos; calidad y latencia dependen del equipo y la red.
+- **AirDrop:** conserva NekoDrop e integra correcciones en descubrimiento continuo, actualización, recuperación BLE/enlace, plazos de envío y recepción, confirmaciones tardías, cancelación y liberación de tareas. Los controladores y servicios opcionales se configuran por separado; el MSI no los instala automáticamente. La compatibilidad depende del hardware.
+- **Instalación y verificación:** siete idiomas con inglés de respaldo, accesos directos de escritorio e Inicio, desinstalación, ruta de instalación y datos de usuario separados. Se verificaron 31 interfaces, cuatro ciclos locales de AirPlay y dos de AirDrop, 67 pruebas de regresión (incluida transferencia bidireccional en bucle local con el motor real) y la extracción exacta de 1.131 archivos. Falta probar audio/vídeo inalámbrico y AirDrop con un iPhone físico en esta versión.
+
+> La documentación de arquitectura y compilación de v2.0.2 que sigue se conserva como referencia de la versión publicada. El MSI y el código actual de v2.0.3 aún no se han publicado.
 
 **Actualización de instalación 2.0.2:** conserva ventana lógica original 1200×720; DPI solo convierte píxeles físicos, sin deformar el diseño WebView ni la relación de aspecto de vídeo. MSI ofrece primero siete idiomas, preselecciona el predeterminado admitido del sistema o inglés, modificable manualmente. Crea accesos directos en escritorio e Inicio e instala `uninstall.exe` para desinstalación interactiva estándar conservando datos del usuario. Controladores AirDrop independientes; avisos del sistema/UAC y redondeado por Windows.
 

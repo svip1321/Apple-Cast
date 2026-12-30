@@ -6,7 +6,16 @@
 
 **AirPlay screen mirroring and audio reception for Windows, plus optional experimental bidirectional AirDrop.** A local control panel coordinates a separate media engine and file-transfer manager.
 
-> Version history: v1.0.1 (formerly v2026.12.04); current release **v2.0.2**. Installer and release notes: [Releases](https://github.com/svip1321/Apple-Cast/releases).
+> Current build **v2.0.3** (local MSI validated; not yet uploaded publicly); latest public download **v2.0.2**; historical v1.0.1 (formerly v2026.12.04). [Releases](https://github.com/svip1321/Apple-Cast/releases)
+
+### v2.0.3 · Window, AirPlay and AirDrop updates (2026-12-30)
+
+- **Native window and interaction:** packages the current `main.pyw` with Python, pywebview (WebView2) and the C++ native window component, preserving the existing HTML/CSS/JS. The traditional title bar is replaced by custom upper-right close, minimise and maximise/restore controls with hover feedback. Dragging, resizing, themes and high-DPI handling remain; Windows 10 uses the compatibility path.
+- **AirPlay engine:** includes the current UxPlay/GStreamer engine and its updated native mirroring window controls. CPU/GPU decoding, 1080p/1440p/2160p options, H.264/H.265, WASAPI and lossless audio remain available. Receiver start/stop, local RTSP response, device enumeration and process cleanup were checked; actual quality and latency depend on hardware and network.
+- **AirDrop:** retains the NekoDrop engine and integrates fixes in its surrounding discovery, refresh, BLE/link recovery, send/receive deadlines, late receipts, cancellation and task cleanup logic. Optional AirDrop drivers/services remain separately configured; the main MSI never installs them automatically. Hardware compatibility varies.
+- **Installation and validation:** seven installer languages with English fallback, desktop and Start shortcuts, uninstall entry, installation directory handling and per-user data isolation remain. All 31 bridge interfaces were present; four local AirPlay and two AirDrop service start/stop rounds, 67 regression tests including real-engine bidirectional loopback transfers, and exact extraction of 1,131 installed files passed. Wireless iPhone audio/video and bidirectional AirDrop on this build have not yet been validated on a physical peer.
+
+> The v2.0.2 architecture and build documentation below remains a reference for the published version. The v2.0.3 local installer and current source have not been published yet; existing v2.0.2 downloads are not labelled as v2.0.3.
 
 **2.0.2 installation update:** restores the original 1200×720 logical window size, applying DPI only to physical pixels without changing WebView layout or video aspect ratio. The MSI first offers seven languages, preselects a supported system default or English, and allows manual selection. It creates desktop and Start menu shortcuts and installs `uninstall.exe`, which invokes standard interactive Windows Installer removal while retaining per-user data; AirDrop drivers remain separately managed. System-level prompts/UAC and window rounding are controlled by Windows.
 

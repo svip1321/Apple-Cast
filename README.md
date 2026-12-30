@@ -6,7 +6,16 @@
 
 **Windows 上的无线 AirPlay 屏幕镜像、音频接收及可选的实验性双向隔空投送。** Apple Cast 将本地接收控制面板、独立影音引擎与文件传输管理整合在同一个应用中。
 
-> 旧版 v1.0.1（原标签 v2026.12.04）；当前正式版本 **v2.0.2**。安装包及更新说明见 [Releases](https://github.com/svip1321/Apple-Cast/releases).
+> 当前构建版本 **v2.0.3**（本地 MSI 已完成验证，尚未公开上传）；最新公开下载 **v2.0.2**；历史版本 v1.0.1（原标签 v2026.12.04）。 [Releases](https://github.com/svip1321/Apple-Cast/releases)
+
+### v2.0.3 · 窗口、投屏与隔空投送更新（2026-12-30）
+
+- **原生窗口与交互**：按当前 `main.pyw` 完整打包 Python + pywebview（WebView2）和 C++ 原生窗口组件，保留原 HTML/CSS/JS。去除传统标题栏，采用右上角自定义关闭、最小化、最大化/还原控件及悬停反馈；保留窗口拖动、尺寸调整、主题切换和高 DPI 适配。Windows 10 使用兼容窗口路径，Windows 11 使用新版原生窗口组件。
+- **投屏引擎**：纳入当前 UxPlay/GStreamer 引擎及其原生投屏窗口控制更新；保留 CPU/GPU 解码、1080p/1440p/2160p、H.264/H.265、WASAPI 音频与无损音频模式。检查接收服务启动、RTSP、本机设备枚举、停止和进程回收；实际画质、声画同步、帧率取决于设备与网络。
+- **隔空投送**：沿用当前 NekoDrop 引擎，纳入设备持续发现、搜索刷新、BLE/链路恢复、收发超时、迟到回执、取消和任务回收等配套逻辑修复。仍由用户独立安装及管理可选 AirDrop 驱动与服务；主 MSI 不自动安装驱动。兼容性依硬件而定。
+- **安装与验证**：七语言安装、英文回退、桌面/开始菜单快捷方式、卸载入口及安装目录规则均保留；运行数据与程序分开，打包不包含个人数据。31 个接口、4 轮本机投屏服务启停、2 轮 AirDrop 服务启停、67 项回归测试（含真实引擎本机双向回环传输）、1,131 个安装文件解包校验通过。尚无新版 iPhone 真机无线音视频或双向投送验收；此记录不是对所有设备兼容性的保证。
+
+> 下方 2.0.2 架构与构建说明保留为已公开版本的历史参考。2.0.3 本地安装包及当前源码尚未同步公开发布，请勿将 2.0.2 下载指向新版本。
 
 **2.0.2 安装体验更新**：保持原版 1200×720 逻辑尺寸；按 DPI 转换物理像素，不改变网页缩放、元素布局或镜像画面宽高比。MSI 首屏选择七种语言，默认预选受支持的系统默认语言，不支持默认英语，可手动切换。安装后创建桌面和开始菜单快捷方式；安装目录提供 `uninstall.exe`，调用标准 Windows Installer 交互卸载，保留本机用户数据；AirDrop 驱动仍独立管理。系统级提示/UAC 及窗口圆角由 Windows 决定。
 
@@ -145,7 +154,7 @@ build_win_exe.py / .bat              构建入口
 AppleCast-LICENSE.txt               原创部分版权与第三方声明
 ```
 
-新版控制面板：C# WinForms + 原生 Microsoft WebView2（原 HTML/CSS/JS 资源保持一致） → 异步消息桥 `native_host/bridge.js` → Python 后台 `AppleCastBackend.exe`（不加载 pywebview 或 pythonnet） → UxPlay/GStreamer 影音进程。旧版与源码回归入口为 Python + pywebview 6.2.1。新版桥接不保证所有硬件帧率，但避免同步阻塞界面；用户数据默认保存在 LocalAppData。AirDrop 另走 NekoDrop/AWDL，不是 AirPlay 的文件传输模式。设置含备份；分发时使用空 data，勿附个人身份。
+2.0.2 控制面板（历史实现）：C# WinForms + 原生 Microsoft WebView2（原 HTML/CSS/JS 资源保持一致） → 异步消息桥 `native_host/bridge.js` → Python 后台 `AppleCastBackend.exe`（不加载 pywebview 或 pythonnet） → UxPlay/GStreamer 影音进程。旧版与源码回归入口为 Python + pywebview 6.2.1。该版本桥接不保证所有硬件帧率，但避免同步阻塞界面；用户数据默认保存在 LocalAppData。AirDrop 另走 NekoDrop/AWDL，不是 AirPlay 的文件传输模式。设置含备份；分发时使用空 data，勿附个人身份。
 
 ## 11. 原创技术、知识产权及专利状态
 
